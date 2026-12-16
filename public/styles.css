@@ -264,6 +264,25 @@ dialog p { font-size: 14px; }
 #match[data-stage="verdict"] [data-decision="loss"] {
   outline: 2px solid #a45037; outline-offset: 1px; box-shadow: 0 0 0 4px #dc876645;
 }
+.result-cards .deciding-card { position: relative; appearance: none; padding: 0; }
+.result-cards .deciding-card:not(:disabled)::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px;
+  background: var(--forest); border: 2px solid var(--white); border-radius: 50%;
+}
+.result-cards .deciding-card:not(:disabled):is(:hover, :focus-visible)::after { background: var(--accent); }
+#match[data-stage="verdict"] .deciding-card:focus-visible { outline-offset: 4px; }
+.decision-location-help { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+#match-layout [data-located] { position: relative; }
+#match-layout [data-located]::after {
+  content: ""; position: absolute; inset: -5px; border: 2px solid #fff4d3; border-radius: 9px;
+  box-shadow: 0 0 0 3px #8c5818, 0 0 15px 4px #e6ae3c99;
+  pointer-events: none; animation: locate-card-pulse .85s ease-out both;
+}
+@keyframes locate-card-pulse {
+  0% { opacity: 1; transform: scale(.94); }
+  28% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.17); }
+}
 .results[data-stage="hands"] .rank-card {
   animation: var(--hand-move) .72s calc(var(--rank-index) * var(--rank-delay, 45ms)) ease-out both;
 }

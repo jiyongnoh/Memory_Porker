@@ -29,6 +29,9 @@ let showdownTimer;
 let showdownStarted;
 let opponentLeft = false;
 let roomSession;
+let locatedCard;
+let locationTimer;
+let locationScroll;
 const incomingURL = new URL(window.location.href);
 let invitation = incomingURL.searchParams.get('room')?.trim().toUpperCase() ?? null;
 
@@ -115,16 +118,48 @@ function cardArt(card, describe = true) {
 document.querySelector('.card-ace').append(cardArt({ rank: 14, suit: '♠' }, false));
 document.querySelector('.card-queen').append(cardArt({ rank: 12, suit: '♥' }, false));
 
-function smallCard(card) {
-  const element = document.createElement('span');
+function smallCard(card, interactive = false) {
+  const element = document.createElement(interactive ? 'button' : 'span');
   element.className = 'mini-card';
+  if (interactive) element.type = 'button';
   if (card) {
     element.classList.add('face');
-    element.append(cardArt(card));
+    element.append(cardArt(card, !interactive));
   } else {
     element.setAttribute('aria-hidden', 'true');
   }
   return element;
+}
+
+function clearCardLocation() {
+  clearTimeout(locationTimer);
+  locationScroll?.abort();
+  if (locatedCard) locatedCard.removeAttribute('data-located');
+  locatedCard = null;
+}
+
+function locateCard(target) {
+  if (!target || get('match').dataset.stage !== 'verdict') return;
+  clearCardLocation();
+  locatedCard = target;
+  const flash = () => {
+    clearTimeout(locationTimer);
+    locationScroll?.abort();
+    target.setAttribute('data-located', '');
+    locationTimer = setTimeout(clearCardLocation, 900);
+  };
+  const root = document.scrollingElement;
+  const bounds = target.getBoundingClientRect();
+  const center = root.scrollTop + bounds.top + (bounds.height - root.clientHeight) / 2;
+  const destination = Math.max(0, Math.min(center, root.scrollHeight - root.clientHeight));
+  const animate = !reducedMotion.matches && Math.abs(root.scrollTop - destination) > 2;
+  if (animate) {
+    locationScroll = new AbortController();
+    document.addEventListener('scrollend', flash, { once: true, signal: locationScroll.signal });
+    locationTimer = setTimeout(flash, 550);
+  }
+  target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: animate ? 'smooth' : 'auto' });
+  if (!animate) flash();
 }
 
 function canChoose() {
@@ -233,13 +268,20 @@ function buildResults() {
         return order(a) - order(b);
       });
     allCards.forEach((card, i) => {
-      const item = smallCard(card);
-      item.style.setProperty('--deal-index', i);
       const decision = decisionFor(card, [index]);
+      const item = smallCard(card, Boolean(decision));
+      item.style.setProperty('--deal-index', i);
       if (decision) {
+        const isShared = i < shared.length;
+        const slot = hand.pick[i - shared.length];
         item.classList.add('deciding-card');
         item.dataset.decision = decision;
         item.dataset.label = cardLabel(card);
+        item.dataset.location = isShared ? `공용 카드 ${i + 1}번` : `카드판 ${slots[slot]} 칸`;
+        item.addEventListener('click', () => {
+          const target = isShared ? get('shared-cards').children[i] : tiles[slot];
+          locateCard(target);
+        });
       }
       const position = ranked.indexOf(card);
       if (position !== -1) {
@@ -271,6 +313,7 @@ function renderResults(stage) {
   const results = get('results');
   const key = `${state.code}:${state.round}`;
   if (results.dataset.round !== key) {
+    clearCardLocation();
     buildResults();
     results.dataset.round = key;
   }
@@ -280,12 +323,15 @@ function renderResults(stage) {
   for (const name of results.querySelectorAll('.hand-name')) name.hidden = stage === 'cards';
   for (const badge of results.querySelectorAll('.hand-outcome')) badge.hidden = !verdict;
   for (const card of results.querySelectorAll('.deciding-card')) {
-    card.firstElementChild.setAttribute('aria-label', verdict ? `${card.dataset.label}, 승부를 가른 카드` : card.dataset.label);
+    card.disabled = !verdict;
+    card.setAttribute('aria-label', verdict
+      ? `${card.dataset.label}, 승부를 가른 카드. ${card.dataset.location}으로 이동` : card.dataset.label);
   }
   get('result-reason').hidden = !verdict;
   const reason = get('reason-text');
   const explanation = verdict ? verdictReason(state.result, state.you) : '';
   if (reason.textContent !== explanation) reason.textContent = explanation;
+  get('decision-location-help').hidden = !verdict || !state.result.tieBreak;
   get('result-actions').hidden = opponentLeft || !verdict;
 }
 
@@ -294,7 +340,7 @@ function renderSharedCards(showDecision) {
   const cards = state.shared;
   const key = cards ? `${state.code}:${state.round}` : '';
   if (shared.dataset.cards !== key) {
-    shared.replaceChildren(...(cards ?? [null, null, null]).map(smallCard));
+    shared.replaceChildren(...(cards ?? [null, null, null]).map(card => smallCard(card)));
     shared.dataset.cards = key;
   }
   if (cards) {
@@ -326,6 +372,7 @@ function render() {
   setConnection();
   clearInterval(clockTimer);
   clearTimeout(showdownTimer);
+  if (state?.phase !== 'result') clearCardLocation();
   get('lobby').hidden = Boolean(state);
   get('room').hidden = !state;
   if (!state) return;
