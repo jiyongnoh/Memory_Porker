@@ -272,6 +272,14 @@ dialog p { font-size: 14px; }
 .result-cards .deciding-card:not(:disabled):is(:hover, :focus-visible)::after { background: var(--accent); }
 #match[data-stage="verdict"] .deciding-card:focus-visible { outline-offset: 4px; }
 .decision-location-help { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+.return-to-result {
+  position: fixed; z-index: 5; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+  right: max(18px, calc(env(safe-area-inset-right) + 10px));
+  border-color: #d6bc77; box-shadow: 0 5px 18px #142b2260; white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .return-to-result { inset-inline: 0; margin-inline: auto; width: max-content; }
+}
 #match-layout [data-located] { position: relative; }
 #match-layout [data-located]::after {
   content: ""; position: absolute; inset: -5px; border: 2px solid #fff4d3; border-radius: 9px;
