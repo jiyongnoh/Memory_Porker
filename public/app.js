@@ -387,6 +387,9 @@ function renderTime() {
     const callout = get('countdown-callout');
     const value = left ? String(left) : '';
     if (callout.textContent !== value) {
+      if (left && (!callout.textContent || left < Number(callout.textContent))) {
+        gameSound.play('countdown', 1.2 - (left - 1) * 0.12);
+      }
       const digit = document.createElement('strong');
       digit.textContent = value;
       callout.replaceChildren(digit);
@@ -449,6 +452,7 @@ function showVerdict() {
   get('verdict-message').textContent = verdictReason(state.result, state.you);
   renderVerdictCards(dialog);
   dialog.showModal();
+  gameSound.play(outcome);
 }
 
 function render() {
@@ -498,7 +502,9 @@ function render() {
   get('phase-help').textContent = help;
   get('clock-label').textContent = clockLabel;
   get('clock').hidden = !clockLabel;
-  get('countdown-callout').hidden = phase !== 'countdown';
+  const callout = get('countdown-callout');
+  callout.hidden = phase !== 'countdown';
+  if (callout.hidden && callout.textContent) callout.replaceChildren();
   if (clockLabel) {
     renderTime();
     if (performance.now() < deadline) clockTimer = setInterval(renderTime, 100);
@@ -536,7 +542,8 @@ socket.on('room:session', session => {
   clearInvitation();
 });
 socket.on('room:state', next => {
-  if (recover || next.round !== state?.round || next.phase !== state?.phase || next.players[next.you].locked) {
+  const enteringPhase = next.code !== state?.code || next.round !== state?.round || next.phase !== state?.phase;
+  if (recover || enteringPhase || next.players[next.you].locked) {
     selection = next.selection;
   }
   recover = false;
@@ -550,6 +557,8 @@ socket.on('room:state', next => {
   showLobbyNotice();
   showRoomNotice();
   render();
+  const cue = { cover: 'close', choose: 'reveal' }[next.phase];
+  if (cue && enteringPhase && next.now <= next.deadline - next.duration + 800) gameSound.play(cue);
 });
 socket.on('room:error', message => {
   clearInvitation();

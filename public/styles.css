@@ -29,6 +29,8 @@ h1, h2, p { margin: 0; }
 .brand-icon { display: grid; place-items: center; color: var(--white); background: var(--forest); width: 33px; height: 33px; border-radius: 9px; font: 22px Georgia, serif; }
 .text-button { background: none; border: 0; color: var(--forest); padding: 8px 0; font-weight: 700; }
 .text-button:hover { color: var(--accent); }
+.header-actions { display: flex; align-items: center; gap: clamp(9px, 3vw, 21px); }
+.sound-toggle { min-height: 40px; white-space: nowrap; }
 .rules-trigger { display: flex; align-items: center; gap: 7px; }
 .site-footer { margin-top: auto; border-block: 1px solid var(--line) 0; color: var(--muted); }
 .footer-inner { min-height: 64px; font-size: 13px; }
@@ -330,6 +332,8 @@ dialog p { font-size: 14px; }
 .verdict-dialog h2 { font: 700 clamp(52px, 16vw, 78px) / 1 var(--serif); letter-spacing: -.06em; }
 .verdict-dialog p { margin: 14px 0 22px; font-size: 16px; }
 .verdict-dialog .button { min-width: 140px; color: var(--ink); background: var(--result-ink); }
+.verdict-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.verdict-dialog .sound-toggle { color: var(--result-ink); }
 .verdict-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .verdict-dialog .verdict-card-help { margin: 9px 0 18px; font-size: 13px; }
 .verdict-card-side {

@@ -9,13 +9,17 @@
   <link rel="preload" href="/cards/playing-cards.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/socket.io/socket.io.js"></script>
+  <script defer src="/sounds.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="shell header-inner">
       <div class="wordmark"><span class="brand-icon" aria-hidden="true">♠</span> 기억 포커</div>
-      <button class="text-button rules-trigger" id="show-rules" type="button"><span aria-hidden="true">ⓘ</span> 게임 방법</button>
+      <div class="header-actions">
+        <button class="text-button sound-toggle" type="button" data-sound-toggle hidden>소리 켜기</button>
+        <button class="text-button rules-trigger" id="show-rules" type="button"><span aria-hidden="true">ⓘ</span> 게임 방법</button>
+      </div>
     </div>
   </header>
   <main class="shell">
@@ -136,8 +140,9 @@
     <p id="verdict-message"></p>
     <div class="verdict-cards" id="verdict-cards" role="group" aria-label="승부를 가른 카드" hidden></div>
     <p class="verdict-card-help" id="verdict-card-help" hidden>카드를 누르면 원래 위치로 이동해요.</p>
-    <form method="dialog">
+    <form method="dialog" class="verdict-actions">
       <button class="button" autofocus>결과 보기</button>
+      <button class="text-button sound-toggle" type="button" data-sound-toggle hidden>소리 켜기</button>
     </form>
   </dialog>
   <dialog id="opponent-left" aria-labelledby="opponent-left-title" aria-describedby="opponent-left-message">
