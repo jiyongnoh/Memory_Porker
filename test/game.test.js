@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { createGameServer } from '../server.js';
-import { compare, deal, score } from '../poker.js';
+import { compare, deal, decide, score } from '../poker.js';
 
 const cards = (ranks, suits) => ranks.map((rank, i) => ({ rank, suit: suits[i] }));
 
@@ -17,6 +17,24 @@ test('scores wheel straights, ranked pairs, kickers, and incomplete hands', () =
   assert.equal(compare([2, 14, 2], [2, 13, 10, 9]), 1);
   const { board, shared } = deal();
   assert.equal(new Set([...board, ...shared].map(card => card.rank + card.suit)).size, 19);
+});
+
+test('identifies the first decisive rank and its role in the hand', () => {
+  const comparisons = [
+    [[1, 12, 10, 8, 2], [1, 11, 14, 8, 2], '페어', [12, 11], 0],
+    [[1, 8, 14, 9, 3], [1, 8, 14, 10, 3], '두 번째 키커', [9, 10], 1],
+    [[2, 14, 6, 9], [2, 14, 7, 9], '낮은 페어', [6, 7], 1],
+    [[6, 12, 7], [6, 12, 6], '페어', [7, 6], 0],
+    [[5, 14, 12, 8, 6, 2], [5, 14, 12, 9, 6, 2], '세 번째 플러시 카드', [8, 9], 1],
+    [[8, 14], [8, 13], '스트레이트 플러시의 끝 카드', [14, 13], 0],
+    [[4, 5], [4, 6], '스트레이트의 끝 카드', [5, 6], 1],
+    [[7, 6, 13], [7, 6], '키커', [13, null], 0],
+  ];
+  for (const [a, b, field, ranks, winner] of comparisons) {
+    assert.deepEqual(decide(a, b), { winner, tieBreak: { field, ranks } });
+  }
+  assert.deepEqual(decide([2, 7, 6, 9], [1, 14, 12, 10, 9]), { winner: 0, tieBreak: null });
+  assert.deepEqual(decide([4, 5], [4, 5]), { winner: null, tieBreak: null });
 });
 
 function observe(socket) {
@@ -126,6 +144,7 @@ test('room lifecycle, hidden hands, partial submissions, and mutual rematches', 
   assert.deepEqual(await resumed.socket.emitWithAck('hand:lock', { round: 2, pick: [0, 1] }), { ok: true });
   const tie = await nextState(host, state => state.round === 2 && state.phase === 'result');
   assert.equal(tie.result.winner, null);
+  assert.equal(tie.result.tieBreak, null);
   assert.equal(tie.result.timeout, false);
 
   const closed = once(resumed.socket, 'room:closed');

@@ -90,8 +90,12 @@ function setConnection() {
   get('leave-room').disabled = !socket.connected && !opponentLeft;
 }
 
+function rankLabel(rank) {
+  return rankLabels[rank] ?? rank;
+}
+
 function cardLabel(card) {
-  return `${suitLabels[card.suit]} ${rankLabels[card.rank] ?? card.rank}`;
+  return `${suitLabels[card.suit]} ${rankLabel(card.rank)}`;
 }
 
 function cardArt(card, describe = true) {
@@ -217,6 +221,10 @@ function buildResults() {
     allCards.forEach((card, i) => {
       const item = smallCard(card);
       item.style.setProperty('--deal-index', i);
+      if (card.rank === result.tieBreak?.ranks[index]) {
+        item.classList.add('deciding-card');
+        item.dataset.label = cardLabel(card);
+      }
       const position = ranked.indexOf(card);
       if (position !== -1) {
         item.classList.add('rank-card');
@@ -230,6 +238,19 @@ function buildResults() {
   get('result-hands').replaceChildren(...hands);
 }
 
+function verdictReason({ winner, hands, tieBreak }, you) {
+  if (winner === null) return '족보와 카드 숫자가 모두 같아서 무승부예요.';
+  const loser = 1 - winner;
+  if (!tieBreak) {
+    const [winningSide, losingSide] = winner === you ? ['내', '상대의'] : ['상대의', '내'];
+    return `${winningSide} ${hands[winner].name}가 ${losingSide} ${hands[loser].name}보다 높아서 이겼어요.`;
+  }
+  const subject = winner === you ? '내가' : '상대가';
+  const [higher, lower] = [tieBreak.ranks[winner], tieBreak.ranks[loser]];
+  if (lower === null) return `${subject} 추가 키커 ${rankLabel(higher)}로 이겼어요.`;
+  return `${subject} 더 높은 ${tieBreak.field}로 이겼어요 (${rankLabel(higher)} 대 ${rankLabel(lower)}).`;
+}
+
 function renderResults(stage) {
   const results = get('results');
   const key = `${state.code}:${state.round}`;
@@ -238,9 +259,18 @@ function renderResults(stage) {
     results.dataset.round = key;
   }
   results.dataset.stage = stage;
+  const verdict = stage === 'verdict';
+  results.toggleAttribute('data-tiebreak', verdict && Boolean(state.result.tieBreak));
   for (const name of results.querySelectorAll('.hand-name')) name.hidden = stage === 'cards';
-  for (const badge of results.querySelectorAll('.hand-outcome')) badge.hidden = stage !== 'verdict';
-  get('result-actions').hidden = opponentLeft || stage !== 'verdict';
+  for (const badge of results.querySelectorAll('.hand-outcome')) badge.hidden = !verdict;
+  for (const card of results.querySelectorAll('.deciding-card')) {
+    card.firstElementChild.setAttribute('aria-label', verdict ? `${card.dataset.label}, 승부를 가른 카드` : card.dataset.label);
+  }
+  get('result-reason').hidden = !verdict;
+  const reason = get('reason-text');
+  const explanation = verdict ? verdictReason(state.result, state.you) : '';
+  if (reason.textContent !== explanation) reason.textContent = explanation;
+  get('result-actions').hidden = opponentLeft || !verdict;
 }
 
 function renderTime() {

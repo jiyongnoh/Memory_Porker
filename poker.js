@@ -8,6 +8,14 @@ export const handNames = [
   '플러시', '풀하우스', '포카드', '스트레이트 플러시',
 ];
 
+// The labels follow the order of the rank fields returned by score.
+const tieBreakFields = [
+  ['최고 카드'], ['페어'], ['높은 페어', '낮은 페어'], ['트리플'],
+  ['스트레이트의 끝 카드'], ['플러시 카드', '두 번째 플러시 카드', '세 번째 플러시 카드', '네 번째 플러시 카드', '다섯 번째 플러시 카드'],
+  ['트리플', '페어'], ['포카드'], ['스트레이트 플러시의 끝 카드'],
+];
+const kickerFields = ['키커', '두 번째 키커', '세 번째 키커', '네 번째 키커'];
+
 export function deal() {
   const deck = suits.flatMap(suit => ranks.map(rank => ({ rank, suit })));
   for (let i = 0; i < 19; i++) {
@@ -40,10 +48,29 @@ export function score(cards) {
   return [0, ...ordered];
 }
 
-export function compare(a, b) {
+function firstDifference(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const difference = (a[i] ?? 0) - (b[i] ?? 0);
-    if (difference) return Math.sign(difference);
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return i;
   }
-  return 0;
+  return -1;
+}
+
+export function compare(a, b) {
+  const i = firstDifference(a, b);
+  return i === -1 ? 0 : Math.sign((a[i] ?? 0) - (b[i] ?? 0));
+}
+
+export function decide(a, b) {
+  const i = firstDifference(a, b);
+  if (i === -1) return { winner: null, tieBreak: null };
+  const winner = (a[i] ?? 0) > (b[i] ?? 0) ? 0 : 1;
+  if (i === 0) return { winner, tieBreak: null };
+  const fields = tieBreakFields[a[0]];
+  return {
+    winner,
+    tieBreak: {
+      field: fields[i - 1] ?? kickerFields[i - 1 - fields.length],
+      ranks: [a[i] ?? null, b[i] ?? null],
+    },
+  };
 }

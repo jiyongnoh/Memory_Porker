@@ -257,6 +257,13 @@ dialog p { font-size: 14px; }
 .results:is([data-stage="hands"], [data-stage="verdict"]) .rank-card {
   outline: 1px solid var(--rank-ink); outline-offset: 2px; box-shadow: 0 2px 9px var(--rank-halo);
 }
+.results[data-tiebreak] .rank-card:not(.deciding-card) { outline: none; box-shadow: none; }
+.results[data-tiebreak] .deciding-card {
+  outline: 2px solid #ac7218; outline-offset: 1px; box-shadow: 0 0 0 4px #e8b44c65;
+}
+.results[data-tiebreak] [data-outcome="loss"] .deciding-card {
+  outline-color: #a45037; box-shadow: 0 0 0 4px #dc876645;
+}
 .results[data-stage="hands"] .rank-card {
   animation: var(--hand-move) .72s calc(var(--rank-index) * var(--rank-delay, 45ms)) ease-out both;
 }
@@ -278,6 +285,11 @@ dialog p { font-size: 14px; }
 .hand-result[data-outcome="win"] .hand-outcome { color: #614100; background: #f1d17e; }
 .hand-result[data-outcome="loss"] .hand-outcome { color: #873a32; background: #f6dcd2; }
 .result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; margin-top: 13px; }
+.result-reason {
+  display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; margin-top: 11px;
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--white);
+}
+.result-reason strong { color: var(--muted); font-size: .85rem; }
 .result-actions #rematch-status { margin-top: 0; }
 .opponent-left-notice { margin-bottom: 14px; padding: 10px 14px; border-left: 3px solid var(--accent); color: #773528; background: #f5e8e1; }
 .leave-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; margin-top: 19px; }

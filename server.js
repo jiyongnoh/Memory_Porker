@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import { compare, deal, handNames, score } from './poker.js';
+import { deal, decide, handNames, score } from './poker.js';
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -74,9 +74,8 @@ export function createGameServer({
       return { pick, cards, name, value };
     });
     const [first, second] = hands;
-    const order = compare(first.value, second.value);
-    const winner = order === 0 ? null : order > 0 ? 0 : 1;
-    room.result = { hands, winner, revealedAt: Date.now(), timeout: room.players.some(player => !player.locked) };
+    const decision = decide(first.value, second.value);
+    room.result = { hands, ...decision, revealedAt: Date.now(), timeout: room.players.some(player => !player.locked) };
     phase(room, 'result');
   }
 
