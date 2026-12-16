@@ -1,0 +1,326 @@
+const get = id => document.getElementById(id);
+const socket = io();
+const storeKey = 'memory-poker-session';
+const slots = 'ABCDEFGHIJKLMNOP';
+const rankLabels = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const suitLabels = { '♠': '스페이드', '♥': '하트', '♦': '다이아몬드', '♣': '클로버' };
+const phases = {
+  countdown: ['곧 시작합니다', '시작하면 카드 16장이 공개돼요.', '시작까지'],
+  memorize: ['카드를 기억하세요', '카드의 숫자, 무늬, 위치를 외우세요.', '암기 시간'],
+  choose: ['카드를 고르세요', '공용 카드와 가장 강한 조합을 만드는 두 칸을 찾으세요.', '선택 시간'],
+};
+
+let state;
+let recover;
+let selection = [];
+let deadline;
+let pendingRoomAction = false;
+let pendingLock = false;
+let clockTimer;
+let roomSession;
+
+try {
+  roomSession = JSON.parse(sessionStorage.getItem(storeKey));
+} catch {
+  roomSession = null;
+}
+
+function saveSession(session) {
+  roomSession = session;
+  try {
+    if (session) sessionStorage.setItem(storeKey, JSON.stringify(session));
+    else sessionStorage.removeItem(storeKey);
+  } catch {
+    // Keep the active socket session available during this visit.
+  }
+}
+
+const tiles = Array.from(slots, (slot, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    if (!canChoose()) return;
+    if (selection.includes(index)) selection = selection.filter(item => item !== index);
+    else if (selection.length < 2) selection = [...selection, index];
+    else return;
+    socket.emit('hand:pick', { round: state.round, pick: selection });
+    renderBoard();
+    renderControls();
+  });
+  get('board').append(button);
+  return button;
+});
+
+function showLobbyNotice(message = '') {
+  get('lobby-notice').textContent = message;
+}
+
+function showRoomNotice(message = '') {
+  get('room-notice').textContent = message;
+}
+
+function setConnection() {
+  const indicator = get('connection-status');
+  indicator.classList.toggle('online', socket.connected);
+  indicator.lastChild.textContent = socket.connected ? ' 서버 연결됨' : ' 서버에 연결 중';
+  get('create-room').disabled = get('join-room').disabled = !socket.connected || pendingRoomAction;
+  get('leave-room').disabled = !socket.connected;
+}
+
+function cardLabel(card) {
+  return `${suitLabels[card.suit]} ${rankLabels[card.rank] ?? card.rank}`;
+}
+
+function cardValue(card) {
+  const value = document.createElement('span');
+  value.className = 'card-value';
+  value.textContent = `${rankLabels[card.rank] ?? card.rank}${card.suit}`;
+  value.setAttribute('aria-label', cardLabel(card));
+  return value;
+}
+
+function smallCard(card) {
+  const element = document.createElement('span');
+  element.className = 'mini-card';
+  if (card) {
+    element.classList.add('face');
+    if (['♥', '♦'].includes(card.suit)) element.classList.add('red');
+    element.append(cardValue(card));
+  } else {
+    element.setAttribute('aria-hidden', 'true');
+  }
+  return element;
+}
+
+function canChoose() {
+  return socket.connected && state?.phase === 'choose' && !state.players[state.you].locked &&
+    !pendingLock && performance.now() < deadline;
+}
+
+function renderBoard() {
+  const roundResult = state.result;
+  const own = roundResult?.hands[state.you];
+  const other = roundResult?.hands[1 - state.you];
+  for (const [index, tile] of tiles.entries()) {
+    const slot = slots[index];
+    const ownIndex = own?.pick.indexOf(index) ?? -1;
+    const otherIndex = other?.pick.indexOf(index) ?? -1;
+    const card = state.board?.[index] ?? own?.cards[ownIndex] ?? other?.cards[otherIndex];
+    const selected = selection.includes(index);
+    tile.className = card ? 'tile face' : 'tile back';
+    if (card && ['♥', '♦'].includes(card.suit)) tile.classList.add('red');
+    if (state.phase === 'choose' && selected) tile.classList.add('selected');
+    if (ownIndex >= 0) tile.classList.add('mine');
+    if (otherIndex >= 0) tile.classList.add('theirs');
+    tile.disabled = !canChoose();
+    if (state.phase === 'choose') tile.setAttribute('aria-pressed', String(selected));
+    else tile.removeAttribute('aria-pressed');
+    const owner = ownIndex >= 0 && otherIndex >= 0 ? ', 두 사람 모두 선택' :
+      ownIndex >= 0 ? ', 내 카드' : otherIndex >= 0 ? ', 상대 카드' : '';
+    tile.setAttribute('aria-label', card ? `${slot} 칸 ${cardLabel(card)}${owner}` : `${slot} 칸`);
+    if (card) {
+      const label = document.createElement('span');
+      label.className = 'slot';
+      label.textContent = slot;
+      tile.replaceChildren(label, cardValue(card));
+    } else if (tile.textContent !== slot || !tile.firstElementChild) {
+      const label = document.createElement('span');
+      label.className = 'tile-letter';
+      label.textContent = slot;
+      tile.replaceChildren(label);
+    }
+  }
+  const me = state.players[state.you];
+  get('board-status').textContent = state.phase === 'choose'
+    ? me.locked ? '카드 확정 완료' : `${selection.length} / 2장 선택`
+    : state.phase === 'result' ? '선택한 카드 공개' : '4 × 4';
+}
+
+function renderControls() {
+  const me = state.players[state.you];
+  const other = state.players[1 - state.you];
+  const choosing = state.phase === 'choose';
+  get('my-status').textContent = me.locked ? '확정 완료' : choosing ? `${selection.length}장 선택` : '준비 완료';
+  get('other-status').textContent = !other.online ? '재연결 대기 중' : other.locked ? '확정 완료' : choosing ? '선택 중' : '준비 완료';
+  get('lock-hand').hidden = !choosing;
+  get('lock-hand').disabled = !canChoose() || selection.length !== 2;
+  get('lock-hand').textContent = me.locked ? '상대의 확정을 기다리는 중' : '카드 확정';
+  get('rematch').disabled = !socket.connected;
+  get('rematch').textContent = me.rematch ? '재경기 요청 취소' : other.rematch ? '재경기 수락' : '재경기 요청';
+  get('rematch-status').textContent = !other.online ? '상대의 재연결을 기다리는 중이에요.' :
+    me.rematch ? '상대의 동의를 기다리는 중이에요.' :
+    other.rematch ? '상대가 재경기를 요청했어요.' : '두 사람이 모두 동의하면 시작해요.';
+}
+
+function renderResults() {
+  const { result, you } = state;
+  const hands = [you, 1 - you].map((index, order) => {
+    const hand = result.hands[index];
+    const section = document.createElement('div');
+    section.className = 'hand-result';
+    const title = document.createElement('h3');
+    title.textContent = order === 0 ? '나 · ' : '상대 · ';
+    const name = document.createElement('span');
+    name.textContent = hand.name;
+    title.append(name);
+    const cards = document.createElement('div');
+    cards.className = 'result-cards';
+    if (hand.cards.length) cards.append(...hand.cards.map(smallCard));
+    else {
+      const note = document.createElement('p');
+      note.textContent = '공용 카드만 사용';
+      cards.append(note);
+    }
+    section.append(title, cards);
+    return section;
+  });
+  get('result-hands').replaceChildren(...hands);
+}
+
+function renderTime() {
+  const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+  get('time-left').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  get('clock').classList.toggle('urgent', left <= 5);
+  if (left === 0) {
+    clearInterval(clockTimer);
+    if (state?.phase === 'choose') {
+      renderBoard();
+      renderControls();
+    }
+  }
+}
+
+function render() {
+  setConnection();
+  clearInterval(clockTimer);
+  get('lobby').hidden = Boolean(state);
+  get('room').hidden = !state;
+  if (!state) return;
+  const waiting = state.phase === 'waiting';
+  get('waiting').hidden = !waiting;
+  get('match').hidden = waiting;
+  get('active-code').textContent = get('waiting-code').textContent = state.code;
+  if (waiting) {
+    get('waiting').querySelector('h1').textContent = state.players.length === 1 ? '상대를 기다리는 중' : '상대와 다시 연결하는 중';
+    return;
+  }
+  get('round-label').textContent = `${state.round}번째 경기`;
+  const over = state.phase === 'result';
+  const { winner, timeout } = state.result ?? {};
+  const [title, help, clockLabel] = over ? [
+    winner === null ? '무승부' : winner === state.you ? '승리했어요' : '상대가 이겼어요',
+    timeout ? '시간이 끝났어요. 각자 선택한 카드와 공용 카드로 승부를 냈어요.' :
+      winner === null ? '두 사람의 족보와 카드 순위가 모두 같아요.' : '선택한 카드와 공용 카드로 족보를 비교했어요.',
+    '',
+  ] : phases[state.phase];
+  get('phase-title').textContent = title;
+  get('phase-help').textContent = help;
+  get('clock-label').textContent = clockLabel;
+  get('clock').hidden = over;
+  if (!over) {
+    renderTime();
+    clockTimer = setInterval(renderTime, 125);
+  }
+  get('shared-cards').replaceChildren(...(state.shared ?? [null, null, null]).map(smallCard));
+  get('shared-help').textContent = state.shared ? '' : '암기가 끝나면 세 장이 공개돼요.';
+  get('play-panel').hidden = over;
+  get('results').hidden = !over;
+  if (over) renderResults();
+  renderBoard();
+  renderControls();
+}
+
+socket.on('connect', () => {
+  recover = Boolean(roomSession);
+  pendingRoomAction = recover;
+  setConnection();
+  if (recover) socket.emit('room:resume', roomSession);
+  else render();
+});
+socket.on('disconnect', () => {
+  pendingRoomAction = false;
+  pendingLock = false;
+  (state ? showRoomNotice : showLobbyNotice)('연결이 끊겼어요. 다시 연결하는 중이에요.');
+  render();
+});
+socket.on('room:session', saveSession);
+socket.on('room:state', next => {
+  if (recover || next.round !== state?.round || next.phase !== state?.phase || next.players[next.you].locked) {
+    selection = next.selection;
+  }
+  recover = false;
+  pendingRoomAction = false;
+  pendingLock = false;
+  deadline = next.deadline === null ? null : performance.now() + Math.max(0, next.deadline - next.now);
+  state = next;
+  showLobbyNotice();
+  showRoomNotice();
+  render();
+});
+socket.on('room:error', message => {
+  pendingRoomAction = false;
+  setConnection();
+  showLobbyNotice(message);
+});
+socket.on('room:closed', ({ message }) => {
+  state = null;
+  pendingRoomAction = pendingLock = recover = false;
+  saveSession(null);
+  showLobbyNotice(message);
+  render();
+  get('create-room').focus();
+});
+
+function lobbyAction(event, code) {
+  if (!socket.connected || pendingRoomAction) return;
+  pendingRoomAction = true;
+  setConnection();
+  showLobbyNotice();
+  socket.emit(event, code);
+}
+
+get('create-room').addEventListener('click', () => lobbyAction('room:create'));
+get('show-join').addEventListener('click', () => {
+  get('join-form').hidden = !get('join-form').hidden;
+  get('show-join').setAttribute('aria-expanded', String(!get('join-form').hidden));
+  if (!get('join-form').hidden) get('room-code').focus();
+});
+get('join-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const code = get('room-code').value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) return showLobbyNotice('방 코드는 영문과 숫자 6자리예요.');
+  lobbyAction('room:join', code);
+});
+get('leave-room').addEventListener('click', () => {
+  if (socket.connected) socket.emit('room:leave');
+});
+get('copy-code').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(state.code);
+    showRoomNotice('방 코드를 복사했어요.');
+  } catch {
+    showRoomNotice('화면의 방 코드를 직접 복사해 주세요.');
+  }
+});
+get('lock-hand').addEventListener('click', () => {
+  if (!canChoose() || selection.length !== 2) return;
+  pendingLock = true;
+  renderBoard();
+  renderControls();
+  socket.timeout(4_000).emit('hand:lock', { round: state.round, pick: selection }, (error, reply) => {
+    if (!error && !reply?.error) return;
+    pendingLock = false;
+    showRoomNotice(reply?.error ?? '카드 확정 응답이 지연되고 있어요.');
+    if (state?.phase === 'choose') {
+      renderBoard();
+      renderControls();
+    }
+  });
+});
+get('rematch').addEventListener('click', () => {
+  if (!socket.connected || state?.phase !== 'result') return;
+  socket.emit('match:rematch', { round: state.round, agree: !state.players[state.you].rematch });
+});
+get('show-rules').addEventListener('click', () => get('rules').showModal());
+
+setConnection();

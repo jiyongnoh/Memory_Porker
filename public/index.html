@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4eb">
+  <meta name="description" content="16장의 카드를 기억하고, 친구와 1대1 포커 승부를 겨루세요.">
+  <title>기억 포커 · Memory Poker</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/socket.io/socket.io.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true">♠</span> 기억 포커</div>
+      <button class="text-button rules-trigger" id="show-rules" type="button"><span aria-hidden="true">ⓘ</span> 게임 방법</button>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="lobby" id="lobby" aria-labelledby="lobby-title">
+      <div class="lobby-content">
+        <p class="eyebrow lobby-kicker"><span aria-hidden="true">◆</span> 1대1 온라인 카드 게임</p>
+        <h1 id="lobby-title">기억 포커<span>.</span></h1>
+        <p class="intro">16장의 카드를 기억하고,<br>친구와 한 판의 포커 승부를 겨뤄보세요.</p>
+        <div class="lobby-actions">
+          <button class="button primary" id="create-room" type="button"><span aria-hidden="true">＋</span> 방 만들기</button>
+          <button class="button secondary" id="show-join" type="button" aria-controls="join-form" aria-expanded="false"><span aria-hidden="true">→</span> 방 입장</button>
+        </div>
+        <form id="join-form" hidden>
+          <label for="room-code">방 코드</label>
+          <div class="join-fields">
+            <input type="text" id="room-code" maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" placeholder="6자리 코드" required>
+            <button class="button primary" id="join-room" type="submit">입장하기</button>
+          </div>
+        </form>
+        <p class="notice" id="lobby-notice" role="status"></p>
+      </div>
+      <div class="tableau" aria-hidden="true">
+        <div class="tableau-frame">
+          <div class="tableau-seal">♠ <span>♥</span> ♣ <span>♦</span></div>
+          <div class="card-fan">
+            <div class="poster-card card-back"><div class="poster-inset"><span>✦</span></div></div>
+            <div class="poster-card card-ace">
+              <span class="card-corner">A<small>♠</small></span><span class="poster-suit">♠</span><span class="card-corner opposite">A<small>♠</small></span>
+            </div>
+            <div class="poster-card card-queen">
+              <span class="card-corner">Q<small>♥</small></span><span class="poster-suit">♥</span><span class="card-corner opposite">Q<small>♥</small></span>
+            </div>
+          </div>
+          <div class="tableau-caption"><i></i> MEMORY POKER <i></i></div>
+        </div>
+      </div>
+      <div class="lobby-guide">
+        <article><div class="guide-icon" aria-hidden="true">◷</div><div><h2>카드 암기</h2><p>20초 동안 카드 16장의 위치를 외워요.</p></div></article>
+        <article><div class="guide-icon" aria-hidden="true">♣</div><div><h2>카드 선택</h2><p>공용 카드 3장을 보고 두 칸을 골라요.</p></div></article>
+        <article><div class="guide-icon" aria-hidden="true">♦</div><div><h2>족보 비교</h2><p>더 높은 포커 족보를 만든 사람이 이겨요.</p></div></article>
+      </div>
+    </section>
+    <section id="room" class="room" hidden aria-label="게임방">
+      <div class="room-toolbar">
+        <button type="button" class="text-button" id="leave-room"><span aria-hidden="true">←</span> 방 나가기</button>
+        <span class="room-tag">방 코드 <strong id="active-code"></strong></span>
+      </div>
+      <div id="waiting" class="waiting surface" hidden>
+        <span class="waiting-icon" aria-hidden="true">♠</span>
+        <h1>상대를 기다리는 중</h1>
+        <p>친구에게 방 코드를 보내세요. 두 사람이 연결되면 게임이 시작돼요.</p>
+        <p class="waiting-code" id="waiting-code"></p>
+        <button class="button primary" id="copy-code" type="button">방 코드 복사</button>
+      </div>
+      <div id="match" hidden>
+        <div class="match-heading">
+          <div><p class="eyebrow" id="round-label"></p><h1 id="phase-title" aria-live="polite"></h1><p id="phase-help"></p></div>
+          <div class="clock" id="clock" hidden>
+            <span id="clock-label"></span><strong id="time-left"></strong>
+          </div>
+        </div>
+        <div class="match-layout">
+          <div class="game-table">
+            <div class="table-header"><h2>카드판</h2><span id="board-status"></span></div>
+            <div class="board" id="board" aria-label="암기 카드 16장"></div>
+          </div>
+          <aside class="match-sidebar">
+            <div class="surface shared-panel">
+              <h2>공용 카드</h2>
+              <div class="shared-cards" id="shared-cards" aria-label="공용 카드 3장"></div>
+              <p id="shared-help"></p>
+            </div>
+            <div class="surface play-panel" id="play-panel">
+              <div class="seat"><span class="seat-icon" aria-hidden="true">♠</span><strong>나</strong><span id="my-status"></span></div>
+              <div class="seat"><span class="seat-icon other" aria-hidden="true">♥</span><strong>상대</strong><span id="other-status"></span></div>
+              <button class="button primary" id="lock-hand" type="button" hidden>카드 확정</button>
+            </div>
+            <div class="surface results" id="results" hidden>
+              <h2>최종 족보</h2>
+              <div id="result-hands"></div>
+              <button class="button primary" id="rematch" type="button">재경기 요청</button>
+              <p id="rematch-status" role="status"></p>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <p class="notice" id="room-notice" role="status"></p>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><span>♠ &nbsp; 기억 포커</span><span id="connection-status" role="status"><i></i> 연결 중</span></div></footer>
+  <dialog id="rules">
+    <div class="dialog-heading"><h2>게임 방법</h2><form method="dialog"><button class="text-button close" aria-label="닫기" autofocus>×</button></form></div>
+    <ol>
+      <li><strong>20초 동안 암기.</strong> 카드 16장의 숫자, 무늬, 위치를 기억하세요.</li>
+      <li><strong>60초 동안 선택.</strong> 공용 카드 3장이 나오면 가려진 칸 중 최대 두 곳을 고르세요. 상대와 같은 칸도 고를 수 있어요.</li>
+      <li><strong>족보 비교.</strong> 시간이 끝나면 선택한 카드만 제출돼요. 두 사람 모두 두 장을 확정하면 바로 결과가 나와요.</li>
+    </ol>
+    <p class="rule-ranks">로열 플러시 · 스트레이트 플러시 · 포카드 · 풀하우스 · 플러시 · 스트레이트 · 트리플 · 투페어 · 원페어 · 하이카드</p>
+    <p>같은 족보는 조합을 이루는 숫자와 남은 카드의 숫자를 차례대로 비교해요. 모두 같으면 무승부예요. 두 사람이 모두 동의하면 같은 방에서 새 카드로 다시 겨뤄요.</p>
+  </dialog>
+</body>
+</html>
