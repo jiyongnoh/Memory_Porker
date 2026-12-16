@@ -113,10 +113,24 @@ h1, h2, p { margin: 0; }
 .clock.urgent { background: #f0ddd3; color: #953925; }
 .match-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(235px, 1fr); gap: 17px; align-items: start; }
 .game-table { border-radius: 13px; background: radial-gradient(ellipse at top, #285441, #183b2e 79%); padding: clamp(13px, 2.3vw, 24px); color: var(--white); }
+.room[data-playing] .game-table {
+  background: radial-gradient(ellipse at 50% 12%, #3c4338, #252d2a 50%, #171e1c);
+  border: 1px solid #98784b;
+}
 .table-header { display: flex; justify-content: space-between; align-items: center; gap: 9px; margin-bottom: 12px; }
 .table-header h2, .match-sidebar h2 { font-size: 16px; }
 #board-status { font-size: 12px; color: #ead6a9; }
 .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, 1.4vw, 11px); max-width: 354px; margin-inline: auto; }
+.board-fit { position: relative; }
+.countdown-callout {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px;
+  background: #1016129c; color: #ffd993; pointer-events: none;
+}
+.countdown-callout strong {
+  font: 700 clamp(68px, 16vw, 140px)/1 var(--serif);
+  text-shadow: 0 0 38px #ffbd5859;
+  animation: countdown-beat .52s cubic-bezier(.16,.71,.3,1) both;
+}
 .tile {
   position: relative; display: grid; place-items: center; isolation: isolate; width: 100%; aspect-ratio: 20 / 29;
   min-width: 0; padding: 0; border: 1px solid #a6a788; border-radius: 7px;
@@ -133,6 +147,7 @@ h1, h2, p { margin: 0; }
 .tile-letter { font-size: clamp(13px, 2.5vw, 19px); }
 .match-sidebar { display: grid; gap: 14px; }
 .match-sidebar .surface { padding: 15px; }
+.room[data-playing]:not([data-phase="choose"]) .shared-panel { visibility: hidden; }
 .result-cards { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
 .shared-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 84px)); gap: 12px; margin-top: 9px; }
 .mini-card { width: 43px; aspect-ratio: 20 / 29; border: 1px solid #d5d5c5; border-radius: 5px; background: #efeee4; display: grid; place-items: center; }
@@ -143,6 +158,8 @@ h1, h2, p { margin: 0; }
 .seat-icon { width: 28px; height: 28px; font-size: 17px; }
 .seat-icon.other { color: var(--accent); background: #f0e6da; }
 .seat span:last-child { margin-left: auto; text-align: right; font-size: 12px; color: var(--muted); }
+.seat[data-locked] .seat-icon { color: #70511a; background: #f3deb1; }
+.seat[data-locked] span:last-child { color: #765719; font-weight: 800; }
 #lock-hand { width: 100%; margin-top: 12px; }
 dialog { max-width: min(500px, calc(100% - 30px)); padding: 23px; border: 1px solid var(--line); border-radius: 13px; background: var(--white); color: var(--ink); }
 dialog::backdrop { background: #13291fc0; }
@@ -188,7 +205,7 @@ dialog p { font-size: 14px; }
 .button { transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease; }
 .button:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 5px 12px #162c2025; }
 .button:not(:disabled):active { transform: translateY(1px) scale(.97); box-shadow: none; }
-.lobby-content, .waiting, #match { animation: content-in .36s cubic-bezier(.2,.75,.35,1) both; }
+.lobby-content, .waiting { animation: content-in .36s cubic-bezier(.2,.75,.35,1) both; }
 .waiting-icon { animation: waiting-pulse 2s ease-out infinite; }
 .card-back { --card-angle: -22deg; }
 .card-ace { --card-angle: -7deg; animation-delay: .08s; }
@@ -196,9 +213,8 @@ dialog p { font-size: 14px; }
 .poster-card { animation-name: card-fan-in; animation-duration: .65s; animation-timing-function: cubic-bezier(.18,.8,.3,1); animation-fill-mode: both; }
 .room[data-phase="memorize"] .tile.face {
   animation: deal-in .25s cubic-bezier(.2,.7,.35,1) both;
-  animation-delay: calc(var(--card-index) * 5ms);
 }
-.room[data-phase="cover"] .tile.back { animation: cover-card .33s ease-out both; }
+.room[data-phase="cover"] .tile.back { animation: cover-card .38s cubic-bezier(.17,.68,.31,1) both; }
 .room[data-phase="countdown"] .clock { animation: clock-in .35s ease-out both; }
 .tile { transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .17s ease; }
 .tile.back:not(:disabled):hover { transform: translateY(-2px); }
@@ -206,11 +222,97 @@ dialog p { font-size: 14px; }
 .room[data-phase="choose"] .shared-cards .face { animation: common-card-open .38s cubic-bezier(.22,.7,.35,1) both; }
 .room[data-phase="choose"] .shared-cards .face:nth-child(2) { animation-delay: .055s; }
 .room[data-phase="choose"] .shared-cards .face:nth-child(3) { animation-delay: .11s; }
+.room[data-phase="choose"] .shared-panel {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: #202522; color: #fff4d6; border-color: #9f8150;
+}
+.room[data-phase="choose"] .shared-panel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% -25%, #ffe5a3a8, #d89f4858 36%, transparent 75%);
+  animation: shared-spotlight .7s ease-out both;
+}
+.room[data-phase="choose"] .shared-cards .face { box-shadow: 0 3px 14px #f1bf562f; }
 .clock .clock-track { height: 3px; margin-top: 5px; border-radius: 3px; background: #c7c5b4; overflow: hidden; }
 .clock-track i { display: block; height: 100%; transform-origin: left; transition: transform .11s linear; background: var(--forest); }
 .clock.urgent .clock-track i { background: var(--accent); }
 .room:not([data-phase="countdown"]) .clock.urgent { animation: clock-alert 1s ease-in-out infinite; }
 .room[data-phase="result"] .tile.face { animation: deal-in .32s ease-out both; }
+
+@media (max-width: 650px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
+  body:has(#room[data-playing]:not([hidden])) { height: 100dvh; min-height: 0; overflow: hidden; }
+  body:has(#room[data-playing]:not([hidden])) .header-inner { height: 43px; }
+  body:has(#room[data-playing]:not([hidden])) .site-footer { display: none; }
+  body:has(#room[data-playing]:not([hidden])) main { display: flex; flex: 1; min-height: 0; }
+  #room[data-playing] {
+    --common-height: clamp(64px, 13.5dvh, 103px);
+    --dock-space: calc(65px + env(safe-area-inset-bottom, 0px));
+    display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column;
+    padding: 4px 0 var(--dock-space);
+  }
+  #room[data-playing] .room-toolbar { margin-bottom: 4px; }
+  #room[data-playing] .room-toolbar .text-button { padding-block: 3px; }
+  #room[data-playing] .room-tag { padding: 3px 7px; }
+  #room[data-playing] #match { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+  #room[data-playing] .match-heading { min-height: 47px; margin-bottom: 7px; align-items: center; }
+  #room[data-playing] .match-heading h1 { margin-top: 0; font-size: clamp(21px, 6vw, 32px); }
+  #room[data-playing] #round-label { font-size: 10px; }
+  #room[data-playing] #phase-help { display: none; }
+  #room[data-playing] .clock { min-width: 69px; padding: 4px 6px; }
+  #room[data-playing] .clock-track { margin-top: 3px; }
+  #room[data-playing] .match-layout {
+    flex: 1; min-height: 0; gap: 6px; grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) var(--common-height);
+    align-items: stretch;
+  }
+  #room[data-playing] .match-sidebar { display: contents; }
+  #room[data-playing] .game-table {
+    grid-row: 1; display: flex; min-height: 0; flex-direction: column; padding: 6px 8px;
+  }
+  #room[data-playing] .table-header { margin-bottom: 4px; }
+  #room[data-playing] :is(.table-header h2, .shared-panel h2) { font-size: 13px; }
+  #room[data-playing] .board-fit {
+    display: grid; flex: 1; min-height: 0; place-items: center; container-type: size;
+  }
+  #room[data-playing] .board {
+    --board-gap: 4px;
+    gap: var(--board-gap); grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(100%, 354px, calc((100cqh - 3 * var(--board-gap)) * 20 / 29 + 3 * var(--board-gap)));
+  }
+  #room[data-playing] .shared-panel {
+    grid-row: 2; padding: 5px 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  #room[data-playing] .shared-cards {
+    width: min(72%, calc(3 * (var(--common-height) - 12px) * 20 / 29 + 16px));
+    grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 0;
+  }
+  #room[data-playing] #shared-help { display: none; }
+  #room[data-playing]:not([data-phase="choose"]) .play-panel { display: none; }
+  #room[data-phase="choose"] .play-panel {
+    position: fixed; z-index: 3; inset: auto 0 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px;
+    padding: 6px max(16px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left));
+    border-radius: 10px 10px 0 0; border-color: #af9159; background: #282c26; color: #fff6e2;
+    box-shadow: 0 -4px 16px #171e1c25;
+  }
+  #room[data-phase="choose"] .seat { min-height: 23px; gap: 5px; }
+  #room[data-phase="choose"] .seat + .seat { margin-top: 0; }
+  #room[data-phase="choose"] .seat-icon { width: 20px; height: 20px; font-size: 13px; }
+  #room[data-phase="choose"] .seat span:last-child { color: #e3dfd2; }
+  #room[data-phase="choose"] .seat[data-locked] span:last-child { color: #ffdb8d; }
+  #room[data-phase="choose"] #lock-hand {
+    grid-column: 2; grid-row: 1 / span 2; align-self: center;
+    min-height: 44px; margin: 0; padding: 5px 7px; border-color: #b49963;
+    color: #282414; background: #f9db91; line-height: 1.25;
+  }
+}
+@media (max-width: 950px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  #room[data-playing] #match { position: relative; }
+  #room[data-playing] .match-heading { position: absolute; inset: 0 0 auto auto; width: calc(40% - 4px); }
+  #room[data-playing] .match-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr);
+  }
+  #room[data-playing] .shared-panel { grid-row: 1; grid-column: 2; align-self: end; margin-bottom: 8px; }
+}
 
 #phase-help:empty { display: none; }
 .verdict-dialog {
@@ -308,6 +410,18 @@ dialog p { font-size: 14px; }
   animation: var(--hand-move) .72s calc(var(--rank-index) * var(--rank-delay, 45ms)) ease-out both;
 }
 .results[data-stage="hands"] .hand-name { animation: hand-name-in .44s ease-out both; }
+.results[data-stage="spotlight"] .hand-result {
+  border-color: #7d6c4e; color: #fff2d1;
+  background: radial-gradient(ellipse at 50% 0, #524631, #272b26 72%);
+}
+.results[data-stage="spotlight"] .hand-name { color: #fff0c8; }
+.results[data-stage="spotlight"] .mini-card { filter: brightness(.63); }
+.results[data-stage="spotlight"] [data-outcome="draw"] .mini-card { filter: none; }
+.results[data-stage="spotlight"][data-tiebreak] .deciding-card,
+.results[data-stage="spotlight"]:not([data-tiebreak]) [data-outcome="win"] .rank-card {
+  filter: none; z-index: 1; outline: 2px solid #f5d58e; outline-offset: 2px;
+  box-shadow: 0 0 17px 3px #efad4c80; animation: decision-spotlight .55s ease-out both;
+}
 .hand-result[data-rank="pair"] { --hand-move: pair-snap; --rank-ink: #235c52; }
 .hand-result[data-rank="two-pair"] { --hand-move: two-pair-cross; --rank-delay: 70ms; --rank-ink: #365f78; }
 .hand-result[data-rank="triple"] { --hand-move: triple-hop; --rank-delay: 105ms; --rank-ink: #634b89; }
@@ -341,7 +455,16 @@ dialog p { font-size: 14px; }
   to { opacity: 1; transform: rotate(var(--card-angle)); }
 }
 @keyframes deal-in { from { opacity: .7; transform: translateY(4px) scale(.95); } to { opacity: 1; transform: none; } }
-@keyframes cover-card { from { transform: perspective(180px) rotateY(-64deg); } to { transform: none; } }
+@keyframes countdown-beat { from { opacity: .35; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes cover-card {
+  from { transform: perspective(240px) rotateY(-86deg); filter: brightness(.7); }
+  to { transform: none; filter: none; }
+}
+@keyframes shared-spotlight { from { opacity: .2; } to { opacity: 1; } }
+@keyframes decision-spotlight {
+  from { transform: translateY(0); box-shadow: 0 0 2px #efad4c4d; }
+  to { transform: translateY(-3px); box-shadow: 0 0 17px 3px #efad4c80; }
+}
 @keyframes select-card { 0%, 100% { scale: 1; } 48% { scale: .94; } }
 @keyframes common-card-open {
   from { opacity: 0; transform: perspective(150px) translateY(7px) rotateY(-75deg); }

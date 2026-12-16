@@ -97,7 +97,10 @@
         <div class="match-layout" id="match-layout">
           <div class="game-table">
             <div class="table-header"><h2>카드판</h2><span id="board-status"></span></div>
-            <div class="board" id="board" aria-label="암기 카드 16장"></div>
+            <div class="board-fit">
+              <div class="board" id="board" aria-label="암기 카드 16장"></div>
+              <div class="countdown-callout" id="countdown-callout" aria-hidden="true" hidden></div>
+            </div>
           </div>
           <aside class="match-sidebar">
             <div class="surface shared-panel">
@@ -107,7 +110,7 @@
             </div>
             <div class="surface play-panel" id="play-panel">
               <div class="seat"><span class="seat-icon" aria-hidden="true">♠</span><strong>나</strong><span id="my-status"></span></div>
-              <div class="seat"><span class="seat-icon other" aria-hidden="true">♥</span><strong>상대</strong><span id="other-status"></span></div>
+              <div class="seat" id="opponent-seat"><span class="seat-icon other" id="opponent-icon" aria-hidden="true">♥</span><strong>상대</strong><span id="other-status"></span></div>
               <button class="button primary" id="lock-hand" type="button" hidden>카드 확정</button>
             </div>
           </aside>

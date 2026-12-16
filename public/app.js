@@ -14,8 +14,11 @@ const phases = {
 const outcomes = { win: '승리', loss: '패배', draw: '무승부' };
 const suits = Object.keys(suitLabels);
 const handStyles = ['high', 'pair', 'two-pair', 'triple', 'straight', 'flush', 'full-house', 'four', 'straight-flush', 'royal'];
-const showHandsAt = 740;
-const showVerdictAt = 2_700;
+const showdownSteps = [
+  { stage: 'cards', end: 740 },
+  { stage: 'hands', end: 1_950 },
+  { stage: 'spotlight', end: 2_700 },
+];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let state;
@@ -55,7 +58,6 @@ function saveSession(session) {
 const tiles = Array.from(slots, (slot, index) => {
   const button = document.createElement('button');
   button.type = 'button';
-  button.style.setProperty('--card-index', index);
   button.addEventListener('click', () => {
     if (!canChoose()) return;
     if (selection.includes(index)) selection = selection.filter(item => item !== index);
@@ -244,8 +246,11 @@ function renderControls() {
   const me = state.players[state.you];
   const other = state.players[1 - state.you];
   const choosing = state.phase === 'choose';
-  get('my-status').textContent = me.locked ? '확정 완료' : choosing ? `${selection.length}장 선택` : '준비 완료';
+  get('my-status').textContent = me.locked ? '확정 완료' : choosing ? `${selection.length}/2 선택` : '준비 완료';
   get('other-status').textContent = !other.online ? '재연결 대기 중' : other.locked ? '확정 완료' : choosing ? '선택 중' : '준비 완료';
+  const opponentLocked = choosing && other.online && other.locked;
+  get('opponent-seat').toggleAttribute('data-locked', opponentLocked);
+  get('opponent-icon').textContent = opponentLocked ? '✓' : '♥';
   get('lock-hand').hidden = !choosing;
   get('lock-hand').disabled = !canChoose() || selection.length !== 2;
   get('lock-hand').textContent = me.locked ? '상대의 확정을 기다리는 중' : '카드 확정';
@@ -339,7 +344,7 @@ function renderResults(stage) {
   }
   results.dataset.stage = stage;
   const verdict = stage === 'verdict';
-  results.toggleAttribute('data-tiebreak', verdict && Boolean(state.result.tieBreak));
+  results.toggleAttribute('data-tiebreak', (verdict || stage === 'spotlight') && Boolean(state.result.tieBreak));
   for (const name of results.querySelectorAll('.hand-name')) name.hidden = stage === 'cards';
   for (const badge of results.querySelectorAll('.hand-outcome')) badge.hidden = !verdict;
   for (const card of results.querySelectorAll('.deciding-card')) {
@@ -378,6 +383,15 @@ function renderSharedCards(showDecision) {
 function renderTime() {
   const remaining = Math.max(0, deadline - performance.now());
   const left = Math.ceil(remaining / 1000);
+  if (state.phase === 'countdown') {
+    const callout = get('countdown-callout');
+    const value = left ? String(left) : '';
+    if (callout.textContent !== value) {
+      const digit = document.createElement('strong');
+      digit.textContent = value;
+      callout.replaceChildren(digit);
+    }
+  }
   get('time-left').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   get('clock').classList.toggle('urgent', left <= 5);
   get('clock-meter').style.transform = `scaleX(${Math.min(1, remaining / state.duration)})`;
@@ -449,6 +463,9 @@ function render() {
   }
   get('lobby').hidden = Boolean(state);
   get('room').hidden = !state;
+  const phase = state?.phase;
+  get('room').toggleAttribute('data-playing',
+    !opponentLeft && ['countdown', 'memorize', 'cover', 'choose'].includes(phase));
   if (!state) return;
   get('room').dataset.phase = state.phase;
   const ended = opponentLeft && state.phase !== 'result';
@@ -466,23 +483,22 @@ function render() {
   get('round-label').textContent = `${state.round}번째 경기`;
   const over = state.phase === 'result';
   const elapsed = performance.now() - showdownStarted;
-  const stage = !over ? '' : reducedMotion.matches || elapsed >= showVerdictAt ? 'verdict'
-    : elapsed >= showHandsAt ? 'hands' : 'cards';
+  const step = over && !reducedMotion.matches ? showdownSteps.find(({ end }) => elapsed < end) : null;
+  const stage = step?.stage ?? (over ? 'verdict' : '');
   get('match').dataset.stage = stage;
-  if (stage === 'cards' || stage === 'hands') {
-    const next = stage === 'cards' ? showHandsAt : showVerdictAt;
-    showdownTimer = setTimeout(render, Math.max(0, next - elapsed));
-  }
+  if (step) showdownTimer = setTimeout(render, Math.max(0, step.end - elapsed));
   let copy;
   if (!over) copy = phases[state.phase];
   else if (stage === 'cards') copy = ['카드 공개', '두 사람이 제출한 카드와 공용 카드가 공개돼요.'];
   else if (stage === 'hands') copy = ['족보 비교', '두 사람의 최종 족보를 비교해요.'];
+  else if (stage === 'spotlight') copy = ['판정 중'];
   else copy = ['경기 결과', state.result.timeout ? '시간 종료까지 고른 카드로 판정했어요.' : ''];
-  const [title, help, clockLabel = ''] = copy;
+  const [title, help = '', clockLabel = ''] = copy;
   if (get('phase-title').textContent !== title) get('phase-title').textContent = title;
   get('phase-help').textContent = help;
   get('clock-label').textContent = clockLabel;
   get('clock').hidden = !clockLabel;
+  get('countdown-callout').hidden = phase !== 'countdown';
   if (clockLabel) {
     renderTime();
     if (performance.now() < deadline) clockTimer = setInterval(renderTime, 100);
