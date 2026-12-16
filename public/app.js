@@ -145,19 +145,23 @@ function clearCardNavigation() {
   get('return-to-result').hidden = true;
 }
 
+function highlightCard(card) {
+  locatedCard = card;
+  card.setAttribute('data-located', '');
+  locationTimer = setTimeout(clearCardLocation, 900);
+}
+
 function locateCard(target, source, keyboard) {
   if (!target || get('match').dataset.stage !== 'verdict') return;
   clearCardNavigation();
   resultCardReturn = source;
-  locatedCard = target;
   const flash = () => {
     clearTimeout(locationTimer);
     locationScroll?.abort();
-    target.setAttribute('data-located', '');
+    highlightCard(target);
     const back = get('return-to-result');
     back.hidden = false;
     if (keyboard) back.focus({ preventScroll: true });
-    locationTimer = setTimeout(clearCardLocation, 900);
   };
   const root = document.scrollingElement;
   const bounds = target.getBoundingClientRect();
@@ -599,6 +603,7 @@ get('return-to-result').addEventListener('click', () => {
   if (!source?.isConnected || get('match').dataset.stage !== 'verdict') return;
   source.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
   source.focus({ preventScroll: true });
+  highlightCard(source);
 });
 get('show-rules').addEventListener('click', () => get('rules').showModal());
 reducedMotion.addEventListener('change', render);

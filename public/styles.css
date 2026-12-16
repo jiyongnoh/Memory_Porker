@@ -281,11 +281,13 @@ dialog p { font-size: 14px; }
   .return-to-result { inset-inline: 0; margin-inline: auto; width: max-content; }
 }
 #match-layout [data-located] { position: relative; }
-#match-layout [data-located]::after {
+#match-layout [data-located]::after,
+.result-cards [data-located]::before {
   content: ""; position: absolute; inset: -5px; border: 2px solid #fff4d3; border-radius: 9px;
   box-shadow: 0 0 0 3px #8c5818, 0 0 15px 4px #e6ae3c99;
   pointer-events: none; animation: locate-card-pulse .85s ease-out both;
 }
+.result-cards [data-located]::before { z-index: 1; }
 @keyframes locate-card-pulse {
   0% { opacity: 1; transform: scale(.94); }
   28% { opacity: 1; transform: scale(1.08); }
