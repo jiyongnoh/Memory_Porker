@@ -133,8 +133,10 @@ h1, h2, p { margin: 0; }
 .tile-letter { font-size: clamp(13px, 2.5vw, 19px); }
 .match-sidebar { display: grid; gap: 14px; }
 .match-sidebar .surface { padding: 15px; }
-.shared-cards, .result-cards { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+.result-cards { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+.shared-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 84px)); gap: 12px; margin-top: 9px; }
 .mini-card { width: 43px; aspect-ratio: 20 / 29; border: 1px solid #d5d5c5; border-radius: 5px; background: #efeee4; display: grid; place-items: center; }
+.shared-cards .mini-card { width: 100%; }
 #shared-help, #rematch-status { font-size: 13px; color: var(--muted); margin-top: 9px; }
 .seat { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .seat + .seat { margin-top: 7px; }
@@ -171,10 +173,8 @@ dialog p { font-size: 14px; }
   .match-layout { grid-template-columns: 1fr; }
   .match-sidebar { display: contents; }
   .shared-panel { grid-row: 1; }
-  .match-sidebar .shared-panel { padding: 9px 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .shared-panel .shared-cards { margin-top: 0; }
-  .shared-panel .mini-card { width: 30px; }
-  #shared-help { margin-top: 0; }
+  .match-sidebar .shared-panel { padding: 11px 13px; }
+  .shared-cards { grid-template-columns: repeat(3, minmax(0, 72px)); }
   .room { padding-top: 15px; }
   .room-toolbar { margin-bottom: 15px; }
 }
@@ -258,11 +258,11 @@ dialog p { font-size: 14px; }
   outline: 1px solid var(--rank-ink); outline-offset: 2px; box-shadow: 0 2px 9px var(--rank-halo);
 }
 .results[data-tiebreak] .rank-card:not(.deciding-card) { outline: none; box-shadow: none; }
-.results[data-tiebreak] .deciding-card {
+#match[data-stage="verdict"] [data-decision="win"] {
   outline: 2px solid #ac7218; outline-offset: 1px; box-shadow: 0 0 0 4px #e8b44c65;
 }
-.results[data-tiebreak] [data-outcome="loss"] .deciding-card {
-  outline-color: #a45037; box-shadow: 0 0 0 4px #dc876645;
+#match[data-stage="verdict"] [data-decision="loss"] {
+  outline: 2px solid #a45037; outline-offset: 1px; box-shadow: 0 0 0 4px #dc876645;
 }
 .results[data-stage="hands"] .rank-card {
   animation: var(--hand-move) .72s calc(var(--rank-index) * var(--rank-delay, 45ms)) ease-out both;

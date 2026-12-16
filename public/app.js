@@ -132,7 +132,15 @@ function canChoose() {
     !pendingLock && performance.now() < deadline;
 }
 
-function renderBoard() {
+function decisionFor(card, players) {
+  const { tieBreak, winner } = state.result ?? {};
+  if (!card || !tieBreak) return '';
+  const player = players.find(index => card.rank === tieBreak.ranks[index]);
+  if (player === undefined) return '';
+  return player === winner ? 'win' : 'loss';
+}
+
+function renderBoard(showDecision = false) {
   const roundResult = state.result;
   const memoryCards = state.phase === 'memorize' && performance.now() < deadline ? state.board : null;
   const own = roundResult?.hands[state.you];
@@ -143,8 +151,13 @@ function renderBoard() {
     const ownIndex = own?.pick.indexOf(index) ?? -1;
     const otherIndex = other?.pick.indexOf(index) ?? -1;
     const card = memoryCards?.[index] ?? own?.cards[ownIndex] ?? other?.cards[otherIndex];
+    const owners = [];
+    if (ownIndex >= 0) owners.push(state.you);
+    if (otherIndex >= 0) owners.push(1 - state.you);
+    const decision = showDecision ? decisionFor(card, owners) : '';
     const selected = selection.includes(index);
     tile.className = card ? 'tile face' : 'tile back';
+    tile.dataset.decision = decision;
     if (state.phase === 'choose' && selected) tile.classList.add('selected');
     if (ownIndex >= 0) tile.classList.add('mine');
     if (otherIndex >= 0) tile.classList.add('theirs');
@@ -153,7 +166,8 @@ function renderBoard() {
     else tile.removeAttribute('aria-pressed');
     const owner = ownIndex >= 0 && otherIndex >= 0 ? ', 두 사람 모두 선택' :
       ownIndex >= 0 ? ', 내 카드' : otherIndex >= 0 ? ', 상대 카드' : '';
-    tile.setAttribute('aria-label', card ? `${cardLabel(card)}${owner}` : `${slot} 칸`);
+    const decisiveLabel = decision ? `, ${slot} 칸, 승부를 가른 카드` : '';
+    tile.setAttribute('aria-label', card ? `${cardLabel(card)}${owner}${decisiveLabel}` : `${slot} 칸`);
     if (card) {
       tile.replaceChildren(cardArt(card, false));
     } else if (tile.textContent !== slot || !tile.firstElementChild) {
@@ -221,8 +235,10 @@ function buildResults() {
     allCards.forEach((card, i) => {
       const item = smallCard(card);
       item.style.setProperty('--deal-index', i);
-      if (card.rank === result.tieBreak?.ranks[index]) {
+      const decision = decisionFor(card, [index]);
+      if (decision) {
         item.classList.add('deciding-card');
+        item.dataset.decision = decision;
         item.dataset.label = cardLabel(card);
       }
       const position = ranked.indexOf(card);
@@ -273,6 +289,26 @@ function renderResults(stage) {
   get('result-actions').hidden = opponentLeft || !verdict;
 }
 
+function renderSharedCards(showDecision) {
+  const shared = get('shared-cards');
+  const cards = state.shared;
+  const key = cards ? `${state.code}:${state.round}` : '';
+  if (shared.dataset.cards !== key) {
+    shared.replaceChildren(...(cards ?? [null, null, null]).map(smallCard));
+    shared.dataset.cards = key;
+  }
+  if (cards) {
+    cards.forEach((card, index) => {
+      const element = shared.children[index];
+      const decision = showDecision ? decisionFor(card, [0, 1]) : '';
+      element.dataset.decision = decision;
+      element.firstElementChild.setAttribute('aria-label', decision
+        ? `${cardLabel(card)}, 승부를 가른 카드` : cardLabel(card));
+    });
+  }
+  get('shared-help').textContent = cards ? '' : '20초 암기가 끝나면 공개돼요.';
+}
+
 function renderTime() {
   const remaining = Math.max(0, deadline - performance.now());
   const left = Math.ceil(remaining / 1000);
@@ -312,6 +348,7 @@ function render() {
   const elapsed = performance.now() - showdownStarted;
   const stage = !over ? '' : reducedMotion.matches || elapsed >= showVerdictAt ? 'verdict'
     : elapsed >= showHandsAt ? 'hands' : 'cards';
+  get('match').dataset.stage = stage;
   if (stage === 'cards' || stage === 'hands') {
     const next = stage === 'cards' ? showHandsAt : showVerdictAt;
     showdownTimer = setTimeout(render, Math.max(0, next - elapsed));
@@ -337,18 +374,12 @@ function render() {
     renderTime();
     if (performance.now() < deadline) clockTimer = setInterval(renderTime, 100);
   }
-  const shared = get('shared-cards');
-  const sharedKey = state.shared ? `${state.code}:${state.round}` : '';
-  if (shared.dataset.cards !== sharedKey) {
-    shared.replaceChildren(...(state.shared ?? [null, null, null]).map(smallCard));
-    shared.dataset.cards = sharedKey;
-  }
-  get('shared-help').textContent = state.shared ? '' : '20초 암기가 끝나면 공개돼요.';
+  renderSharedCards(stage === 'verdict');
   get('play-panel').hidden = over;
   get('results').hidden = !over;
   get('match-layout').hidden = over && stage !== 'verdict';
   if (over) renderResults(stage);
-  if (!get('match-layout').hidden) renderBoard();
+  if (!get('match-layout').hidden) renderBoard(stage === 'verdict');
   renderControls();
 }
 
