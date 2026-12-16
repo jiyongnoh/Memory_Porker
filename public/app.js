@@ -177,6 +177,12 @@ function locateCard(target, source, keyboard) {
   if (!animate) flash();
 }
 
+function locateResultCard(source, keyboard) {
+  const { sharedIndex, boardIndex } = source.dataset;
+  const target = sharedIndex === undefined ? tiles[boardIndex] : get('shared-cards').children[sharedIndex];
+  locateCard(target, source, keyboard);
+}
+
 function canChoose() {
   return socket.connected && state?.phase === 'choose' && !state.players[state.you].locked &&
     !pendingLock && performance.now() < deadline;
@@ -293,10 +299,9 @@ function buildResults() {
         item.dataset.decision = decision;
         item.dataset.label = cardLabel(card);
         item.dataset.location = isShared ? `공용 카드 ${i + 1}번` : `카드판 ${slots[slot]} 칸`;
-        item.addEventListener('click', event => {
-          const target = isShared ? get('shared-cards').children[i] : tiles[slot];
-          locateCard(target, item, event.detail === 0);
-        });
+        if (isShared) item.dataset.sharedIndex = i;
+        else item.dataset.boardIndex = slot;
+        item.addEventListener('click', event => locateResultCard(item, event.detail === 0));
       }
       const position = ranked.indexOf(card);
       if (position !== -1) {
@@ -383,25 +388,27 @@ function renderTime() {
   }
 }
 
-function renderVerdictCards() {
-  const { result, shared, you } = state;
+function renderVerdictCards(dialog) {
   const comparison = get('verdict-cards');
-  comparison.hidden = !result.tieBreak;
+  const hasTieBreak = Boolean(state.result.tieBreak);
+  comparison.hidden = !hasTieBreak;
+  get('verdict-card-help').hidden = !hasTieBreak;
   comparison.replaceChildren();
-  if (!result.tieBreak) return;
+  if (!hasTieBreak) return;
 
-  for (const player of [you, 1 - you]) {
+  for (const [side, hand] of Array.from(get('result-hands').children).entries()) {
     const group = document.createElement('div');
     group.className = 'verdict-card-side';
     const name = document.createElement('strong');
-    name.textContent = player === you ? '나의 패' : '상대의 패';
+    name.textContent = side === 0 ? '나의 패' : '상대의 패';
     const row = document.createElement('div');
     row.className = 'verdict-card-row';
-    for (const card of [...shared, ...result.hands[player].cards]) {
-      const decision = decisionFor(card, [player]);
-      if (!decision) continue;
-      const item = smallCard(card);
-      item.dataset.decision = decision;
+    for (const source of hand.querySelectorAll('.deciding-card')) {
+      const item = source.cloneNode(true);
+      item.addEventListener('click', event => {
+        dialog.close('locate-card');
+        locateResultCard(source, event.detail === 0);
+      });
       row.append(item);
     }
     if (!row.firstChild) row.textContent = '해당 카드 없음';
@@ -422,9 +429,10 @@ function showVerdict() {
   const outcome = winner === null ? 'draw' : winner === state.you ? 'win' : 'loss';
   dialog.dataset.round = key;
   dialog.dataset.outcome = outcome;
+  dialog.returnValue = '';
   get('verdict-title').textContent = outcomes[outcome];
   get('verdict-message').textContent = verdictReason(state.result, state.you);
-  renderVerdictCards();
+  renderVerdictCards(dialog);
   dialog.showModal();
 }
 
@@ -652,7 +660,8 @@ get('return-to-result').addEventListener('click', () => {
 });
 get('show-rules').addEventListener('click', () => get('rules').showModal());
 get('rules').addEventListener('close', showVerdict);
-get('verdict-dialog').addEventListener('close', () => {
+get('verdict-dialog').addEventListener('close', ({ currentTarget }) => {
+  if (currentTarget.returnValue === 'locate-card') return;
   if (!document.querySelector('dialog[open]') && state?.phase === 'result') get('results').focus();
 });
 reducedMotion.addEventListener('change', render);

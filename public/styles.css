@@ -228,7 +228,8 @@ dialog p { font-size: 14px; }
 .verdict-dialog h2 { font: 700 clamp(52px, 16vw, 78px) / 1 var(--serif); letter-spacing: -.06em; }
 .verdict-dialog p { margin: 14px 0 22px; font-size: 16px; }
 .verdict-dialog .button { min-width: 140px; color: var(--ink); background: var(--result-ink); }
-.verdict-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 22px; }
+.verdict-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.verdict-dialog .verdict-card-help { margin: 9px 0 18px; font-size: 13px; }
 .verdict-card-side {
   display: grid; align-content: start; gap: 8px; min-width: 0; padding: 8px;
   border: 1px solid #fff3ce38; border-radius: 9px; background: #1016102b; font-size: 13px;
@@ -273,13 +274,14 @@ dialog p { font-size: 14px; }
 #match[data-stage="verdict"] [data-decision="loss"], .verdict-cards [data-decision="loss"] {
   outline: 2px solid #a45037; outline-offset: 1px; box-shadow: 0 0 0 4px #dc876645;
 }
-.result-cards .deciding-card { position: relative; appearance: none; padding: 0; }
-.result-cards .deciding-card:not(:disabled)::after {
+.deciding-card { position: relative; appearance: none; padding: 0; }
+.deciding-card:not(:disabled)::after {
   content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px;
   background: var(--forest); border: 2px solid var(--white); border-radius: 50%;
 }
-.result-cards .deciding-card:not(:disabled):is(:hover, :focus-visible)::after { background: var(--accent); }
-#match[data-stage="verdict"] .deciding-card:focus-visible { outline-offset: 4px; }
+.deciding-card:not(:disabled):is(:hover, :focus-visible)::after { background: var(--accent); }
+#match[data-stage="verdict"] .deciding-card:focus-visible,
+.verdict-cards .deciding-card:focus-visible { outline-offset: 4px; }
 .decision-location-help { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
 .return-to-result {
   position: fixed; z-index: 5; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
