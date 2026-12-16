@@ -212,24 +212,23 @@ dialog p { font-size: 14px; }
 .room:not([data-phase="countdown"]) .clock.urgent { animation: clock-alert 1s ease-in-out infinite; }
 .room[data-phase="result"] .tile.face { animation: deal-in .32s ease-out both; }
 
-.match-heading[data-outcome]:not([data-outcome=""]) {
-  position: relative; isolation: isolate; overflow: hidden; align-items: center;
-  min-height: 142px; padding: clamp(16px, 3vw, 28px); gap: 12px;
-  color: var(--result-ink); background: var(--result-bg);
-  border: 1px solid var(--result-edge); border-radius: 14px;
-  animation: verdict-banner .56s cubic-bezier(.18,.85,.35,1) both;
+#phase-help:empty { display: none; }
+.verdict-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(420px, calc(100% - 32px));
+  padding: clamp(24px, 7vw, 45px); text-align: center;
+  border: 1px solid var(--result-edge); border-radius: 20px; color: var(--result-ink);
+  background: radial-gradient(ellipse at center top, var(--result-glow), transparent 72%), var(--result-bg);
+  box-shadow: 0 20px 70px #0b151858;
 }
-.match-heading-copy { position: relative; z-index: 1; }
-.match-heading[data-outcome="win"] { --result-ink: #fff1c6; --result-bg: #173d2e; --result-edge: #c59c53; --result-glow: #e2bc6b52; }
-.match-heading[data-outcome="loss"] { --result-ink: #ffe4dc; --result-bg: #582b2b; --result-edge: #b87263; --result-glow: #d9746348; }
-.match-heading[data-outcome="draw"] { --result-ink: #f3efe5; --result-bg: #3e4947; --result-edge: #9da9a1; --result-glow: #b4c2bc4d; }
-.match-heading[data-outcome]:not([data-outcome=""])::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at right center, var(--result-glow), transparent 70%),
-    repeating-linear-gradient(135deg, transparent 0 12px, #fff3da09 13px 14px);
-}
-.match-heading[data-outcome]:not([data-outcome=""]) :is(.eyebrow, #phase-help) { color: var(--result-ink); }
-.match-heading[data-outcome]:not([data-outcome=""]) h1 { font-size: clamp(40px, 6vw, 76px); }
+.verdict-dialog[data-outcome="win"] { --result-ink: #fff1c6; --result-bg: #173d2e; --result-edge: #c59c53; --result-glow: #e2bc6b52; }
+.verdict-dialog[data-outcome="loss"] { --result-ink: #ffe4dc; --result-bg: #582b2b; --result-edge: #b87263; --result-glow: #d9746348; }
+.verdict-dialog[data-outcome="draw"] { --result-ink: #f3efe5; --result-bg: #3e4947; --result-edge: #9da9a1; --result-glow: #b4c2bc4d; }
+.verdict-dialog[open] { animation: verdict-grow .55s cubic-bezier(.18,.72,.28,1) both; }
+.verdict-dialog[open]::backdrop { animation: verdict-backdrop .38s ease-out both; }
+.verdict-dialog h2 { font: 700 clamp(52px, 16vw, 78px) / 1 var(--serif); letter-spacing: -.06em; }
+.verdict-dialog p { margin: 14px 0 22px; font-size: 16px; }
+.verdict-dialog .button { min-width: 140px; color: var(--ink); background: var(--result-ink); }
+
 /* The selected cards, hand comparison, and verdict each have their own stage. */
 .results { margin-bottom: 18px; }
 .result-hands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 2vw, 18px); }
@@ -355,7 +354,11 @@ dialog p { font-size: 14px; }
 @keyframes royal-crown {
   50% { transform: translateY(-10px) scale(1.07); box-shadow: 0 0 18px 4px var(--rank-halo); }
 }
-@keyframes verdict-banner { from { transform: translateY(6px); } to { transform: none; } }
+@keyframes verdict-grow {
+  from { opacity: 0; transform: scale(.66); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes verdict-backdrop { from { opacity: 0; } to { opacity: 1; } }
 @keyframes verdict-stamp { from { transform: scale(1.24) rotate(-6deg); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

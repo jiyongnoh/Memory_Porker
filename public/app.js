@@ -383,11 +383,34 @@ function renderTime() {
   }
 }
 
+function showVerdict() {
+  if (!state?.result || get('match').dataset.stage !== 'verdict') return;
+  const dialog = get('verdict-dialog');
+  const key = `${state.code}:${state.round}`;
+  if (dialog.dataset.round === key) return;
+  if (dialog.open) dialog.close();
+  if (document.querySelector('dialog[open]')) return;
+
+  const { winner } = state.result;
+  const outcome = winner === null ? 'draw' : winner === state.you ? 'win' : 'loss';
+  dialog.dataset.round = key;
+  dialog.dataset.outcome = outcome;
+  get('verdict-title').textContent = outcomes[outcome];
+  get('verdict-message').textContent = outcome === 'draw' ? '두 사람의 패가 같은 순위예요.' :
+    outcome === 'win' ? '내 패가 더 높았어요.' : '상대의 패가 더 높았어요.';
+  dialog.showModal();
+}
+
 function render() {
   setConnection();
   clearInterval(clockTimer);
   clearTimeout(showdownTimer);
-  if (state?.phase !== 'result') clearCardNavigation();
+  if (state?.phase !== 'result') {
+    clearCardNavigation();
+    const dialog = get('verdict-dialog');
+    if (dialog.open) dialog.close();
+    if (!state) delete dialog.dataset.round;
+  }
   get('lobby').hidden = Boolean(state);
   get('room').hidden = !state;
   if (!state) return;
@@ -406,7 +429,6 @@ function render() {
   }
   get('round-label').textContent = `${state.round}번째 경기`;
   const over = state.phase === 'result';
-  const { winner, timeout } = state.result ?? {};
   const elapsed = performance.now() - showdownStarted;
   const stage = !over ? '' : reducedMotion.matches || elapsed >= showVerdictAt ? 'verdict'
     : elapsed >= showHandsAt ? 'hands' : 'cards';
@@ -415,18 +437,11 @@ function render() {
     const next = stage === 'cards' ? showHandsAt : showVerdictAt;
     showdownTimer = setTimeout(render, Math.max(0, next - elapsed));
   }
-  const outcome = stage === 'verdict' ? winner === null ? 'draw' : winner === state.you ? 'win' : 'loss' : '';
-  const heading = get('match-heading');
-  heading.dataset.outcome = outcome;
   let copy;
   if (!over) copy = phases[state.phase];
   else if (stage === 'cards') copy = ['카드 공개', '두 사람이 제출한 카드와 공용 카드가 공개돼요.'];
   else if (stage === 'hands') copy = ['족보 비교', '두 사람의 최종 족보를 비교해요.'];
-  else {
-    const verdict = winner === null ? '두 사람의 족보와 카드 순위가 같아요.' :
-      winner === state.you ? '내가 이겼어요. 상대는 패배했어요.' : '상대가 이겼어요. 나는 패배했어요.';
-    copy = [outcomes[outcome], timeout ? `${verdict} 시간 종료까지 고른 카드로 판정했어요.` : verdict];
-  }
+  else copy = ['경기 결과', state.result.timeout ? '시간 종료까지 고른 카드로 판정했어요.' : ''];
   const [title, help, clockLabel = ''] = copy;
   if (get('phase-title').textContent !== title) get('phase-title').textContent = title;
   get('phase-help').textContent = help;
@@ -443,6 +458,7 @@ function render() {
   if (over) renderResults(stage);
   if (!get('match-layout').hidden) renderBoard(stage === 'verdict');
   renderControls();
+  if (stage === 'verdict') showVerdict();
 }
 
 socket.on('connect', () => {
@@ -512,11 +528,12 @@ socket.on('room:closed', ({ message, reason }) => {
   opponentLeft = true;
   saveSession(null);
   showRoomNotice();
-  render();
   if (get('rules').open) get('rules').close();
+  if (get('verdict-dialog').open) get('verdict-dialog').close();
   const dialog = get('opponent-left');
   dialog.returnValue = '';
   if (!dialog.open) dialog.showModal();
+  render();
 });
 
 function lobbyAction(event, code) {
@@ -550,6 +567,7 @@ get('leave-room').addEventListener('click', () => {
 });
 get('opponent-left').addEventListener('close', event => {
   if (event.currentTarget.returnValue === 'leave') returnToLobby();
+  else showVerdict();
 });
 get('copy-code').addEventListener('click', async () => {
   try {
@@ -606,6 +624,10 @@ get('return-to-result').addEventListener('click', () => {
   highlightCard(source);
 });
 get('show-rules').addEventListener('click', () => get('rules').showModal());
+get('rules').addEventListener('close', showVerdict);
+get('verdict-dialog').addEventListener('close', () => {
+  if (!document.querySelector('dialog[open]') && state?.phase === 'result') get('results').focus();
+});
 reducedMotion.addEventListener('change', render);
 
 setConnection();

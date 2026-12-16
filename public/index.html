@@ -75,14 +75,14 @@
         <input class="invite-link" id="invite-link" type="url" aria-label="초대 링크" readonly hidden>
       </div>
       <div id="match" hidden>
-        <div class="match-heading" id="match-heading">
+        <div class="match-heading">
           <div class="match-heading-copy"><p class="eyebrow" id="round-label"></p><h1 id="phase-title" aria-live="polite"></h1><p id="phase-help"></p></div>
           <div class="clock" id="clock" hidden>
             <span id="clock-label"></span><strong id="time-left"></strong>
             <span class="clock-track" aria-hidden="true"><i id="clock-meter"></i></span>
           </div>
         </div>
-        <section class="results" id="results" hidden aria-label="최종 판정">
+        <section class="results" id="results" hidden aria-label="최종 판정" tabindex="-1">
           <div id="result-hands" class="result-hands"></div>
           <div id="result-reason" class="result-reason" hidden>
             <strong>판정 이유</strong>
@@ -127,6 +127,13 @@
     </ol>
     <p class="rule-ranks">로열 플러시 · 스트레이트 플러시 · 포카드 · 풀하우스 · 플러시 · 스트레이트 · 트리플 · 투페어 · 원페어 · 하이카드</p>
     <p>같은 족보는 조합을 이루는 숫자와 남은 카드의 숫자를 차례대로 비교해요. 모두 같으면 무승부예요. 두 사람이 모두 동의하면 같은 방에서 새 카드로 다시 겨뤄요.</p>
+  </dialog>
+  <dialog class="verdict-dialog" id="verdict-dialog" aria-labelledby="verdict-title" aria-describedby="verdict-message">
+    <h2 id="verdict-title"></h2>
+    <p id="verdict-message"></p>
+    <form method="dialog">
+      <button class="button" autofocus>결과 보기</button>
+    </form>
   </dialog>
   <dialog id="opponent-left" aria-labelledby="opponent-left-title" aria-describedby="opponent-left-message">
     <h2 id="opponent-left-title">방을 나가시겠습니까?</h2>
