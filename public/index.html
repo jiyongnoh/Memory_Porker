@@ -65,15 +65,24 @@
       <div id="waiting" class="waiting surface" hidden>
         <span class="waiting-icon" aria-hidden="true">♠</span>
         <h1>상대를 기다리는 중</h1>
-        <p>친구에게 방 코드를 보내세요. 두 사람이 연결되면 게임이 시작돼요.</p>
+        <p>친구가 초대 링크를 열면 이 방에 바로 입장해요.</p>
         <p class="waiting-code" id="waiting-code"></p>
-        <button class="button primary" id="copy-code" type="button">방 코드 복사</button>
+        <div class="waiting-actions">
+          <button class="button primary" id="copy-invite" type="button">초대 링크 복사</button>
+          <button class="button secondary" id="copy-code" type="button">방 코드 복사</button>
+        </div>
+        <input class="invite-link" id="invite-link" type="url" aria-label="초대 링크" readonly hidden>
       </div>
       <div id="match" hidden>
-        <div class="match-heading">
-          <div><p class="eyebrow" id="round-label"></p><h1 id="phase-title" aria-live="polite"></h1><p id="phase-help"></p></div>
+        <div class="match-heading" id="match-heading">
+          <div class="result-celebration" id="result-celebration" aria-hidden="true" hidden>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="match-heading-copy"><p class="eyebrow" id="round-label"></p><h1 id="phase-title" aria-live="polite"></h1><p id="phase-help"></p></div>
+          <span class="result-emblem" id="result-emblem" aria-hidden="true" hidden></span>
           <div class="clock" id="clock" hidden>
             <span id="clock-label"></span><strong id="time-left"></strong>
+            <span class="clock-track" aria-hidden="true"><i id="clock-meter"></i></span>
           </div>
         </div>
         <div class="match-layout">

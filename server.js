@@ -8,7 +8,7 @@ import { compare, deal, handNames, score } from './poker.js';
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function createGameServer({
-  countdown = 3_000, memorize = 20_000, choose = 60_000, reconnect = 30_000,
+  countdown = 3_000, memorize = 20_000, cover = 400, choose = 60_000, reconnect = 30_000,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -26,10 +26,11 @@ export function createGameServer({
   }
 
   function publish(room) {
-    const { code, phase, round, deadline, players, cards, result } = room;
+    const { code, phase, round, deadline, duration, players, cards, result } = room;
+    const now = Date.now();
     const state = {
-      code, phase, round, deadline, now: Date.now(), result,
-      board: phase === 'memorize' ? cards.board : null,
+      code, phase, round, deadline, duration, now, result,
+      board: phase === 'memorize' && now < deadline ? cards.board : null,
       shared: ['choose', 'result'].includes(phase) ? cards.shared : null,
       players: players.map(({ socket, locked, rematch }) => ({
         online: Boolean(socket), locked, rematch,
@@ -43,6 +44,7 @@ export function createGameServer({
   function phase(room, name, duration, next) {
     clearTimeout(room.timer);
     room.phase = name;
+    room.duration = duration;
     room.deadline = duration ? Date.now() + duration : null;
     room.timer = duration ? setTimeout(() => next(room), duration) : null;
     publish(room);
@@ -58,7 +60,9 @@ export function createGameServer({
       player.rematch = false;
     }
     phase(room, 'countdown', countdown, current => {
-      phase(current, 'memorize', memorize, live => phase(live, 'choose', choose, finish));
+      phase(current, 'memorize', memorize, live => {
+        phase(live, 'cover', cover, hidden => phase(hidden, 'choose', choose, finish));
+      });
     });
   }
 

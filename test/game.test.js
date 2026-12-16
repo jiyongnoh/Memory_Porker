@@ -47,7 +47,7 @@ async function nextState(client, predicate) {
 }
 
 test('room lifecycle, hidden hands, partial submissions, and mutual rematches', async context => {
-  const { http, io } = createGameServer({ countdown: 90, memorize: 150, choose: 380, reconnect: 500 });
+  const { http, io } = createGameServer({ countdown: 90, memorize: 150, cover: 60, choose: 380, reconnect: 500 });
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   const clients = [];
@@ -82,10 +82,16 @@ test('room lifecycle, hidden hands, partial submissions, and mutual rematches', 
   const [hostBoard, guestBoard] = await Promise.all([host, guest].map(client =>
     nextState(client, state => state.phase === 'memorize')));
   assert.deepEqual(hostBoard.board, guestBoard.board);
+  assert.equal(hostBoard.duration, 150);
   assert.equal(hostBoard.shared, null);
+  const covered = await nextState(host, state => state.phase === 'cover');
+  assert.equal(covered.board, null);
+  assert.equal(covered.shared, null);
+  assert.ok(covered.now >= hostBoard.deadline);
   const [hostChoose, guestChoose] = await Promise.all([host, guest].map(client =>
     nextState(client, state => state.phase === 'choose')));
   assert.equal(hostChoose.board, null);
+  assert.ok(hostChoose.now >= covered.deadline);
   assert.deepEqual(hostChoose.shared, guestChoose.shared);
 
   host.socket.emit('hand:pick', { round: 1, pick: [0] });

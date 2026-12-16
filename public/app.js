@@ -4,10 +4,17 @@ const storeKey = 'memory-poker-session';
 const slots = 'ABCDEFGHIJKLMNOP';
 const rankLabels = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 const suitLabels = { '♠': '스페이드', '♥': '하트', '♦': '다이아몬드', '♣': '클로버' };
+const roomCodePattern = /^[A-Z2-9]{6}$/;
 const phases = {
   countdown: ['곧 시작합니다', '시작하면 카드 16장이 공개돼요.', '시작까지'],
-  memorize: ['카드를 기억하세요', '카드의 숫자, 무늬, 위치를 외우세요.', '암기 시간'],
+  memorize: ['카드를 기억하세요', '20초 동안 카드의 숫자, 무늬, 위치를 외우세요.', '암기 시간'],
+  cover: ['암기 종료', '카드판을 가렸어요. 이제 공용 카드가 공개돼요.', ''],
   choose: ['카드를 고르세요', '공용 카드와 가장 강한 조합을 만드는 두 칸을 찾으세요.', '선택 시간'],
+};
+const outcomes = {
+  win: ['승리', '♛'],
+  loss: ['패배', '♠'],
+  draw: ['무승부', '='],
 };
 
 let state;
@@ -18,6 +25,8 @@ let pendingRoomAction = false;
 let pendingLock = false;
 let clockTimer;
 let roomSession;
+const incomingURL = new URL(window.location.href);
+let invitation = incomingURL.searchParams.get('room')?.trim().toUpperCase() ?? null;
 
 try {
   roomSession = JSON.parse(sessionStorage.getItem(storeKey));
@@ -38,6 +47,7 @@ function saveSession(session) {
 const tiles = Array.from(slots, (slot, index) => {
   const button = document.createElement('button');
   button.type = 'button';
+  button.style.setProperty('--card-index', index);
   button.addEventListener('click', () => {
     if (!canChoose()) return;
     if (selection.includes(index)) selection = selection.filter(item => item !== index);
@@ -55,8 +65,17 @@ function showLobbyNotice(message = '') {
   get('lobby-notice').textContent = message;
 }
 
-function showRoomNotice(message = '') {
-  get('room-notice').textContent = message;
+function showRoomNotice(message = '', success = false) {
+  const notice = get('room-notice');
+  notice.textContent = message;
+  notice.classList.toggle('success', success);
+}
+
+function clearInvitation() {
+  if (invitation === null) return;
+  invitation = null;
+  incomingURL.searchParams.delete('room');
+  history.replaceState(history.state, '', incomingURL);
 }
 
 function setConnection() {
@@ -99,20 +118,22 @@ function canChoose() {
 
 function renderBoard() {
   const roundResult = state.result;
+  const memoryCards = state.phase === 'memorize' && performance.now() < deadline ? state.board : null;
   const own = roundResult?.hands[state.you];
   const other = roundResult?.hands[1 - state.you];
+  const choosing = canChoose();
   for (const [index, tile] of tiles.entries()) {
     const slot = slots[index];
     const ownIndex = own?.pick.indexOf(index) ?? -1;
     const otherIndex = other?.pick.indexOf(index) ?? -1;
-    const card = state.board?.[index] ?? own?.cards[ownIndex] ?? other?.cards[otherIndex];
+    const card = memoryCards?.[index] ?? own?.cards[ownIndex] ?? other?.cards[otherIndex];
     const selected = selection.includes(index);
     tile.className = card ? 'tile face' : 'tile back';
     if (card && ['♥', '♦'].includes(card.suit)) tile.classList.add('red');
     if (state.phase === 'choose' && selected) tile.classList.add('selected');
     if (ownIndex >= 0) tile.classList.add('mine');
     if (otherIndex >= 0) tile.classList.add('theirs');
-    tile.disabled = !canChoose();
+    tile.disabled = !choosing;
     if (state.phase === 'choose') tile.setAttribute('aria-pressed', String(selected));
     else tile.removeAttribute('aria-pressed');
     const owner = ownIndex >= 0 && otherIndex >= 0 ? ', 두 사람 모두 선택' :
@@ -133,7 +154,8 @@ function renderBoard() {
   const me = state.players[state.you];
   get('board-status').textContent = state.phase === 'choose'
     ? me.locked ? '카드 확정 완료' : `${selection.length} / 2장 선택`
-    : state.phase === 'result' ? '선택한 카드 공개' : '4 × 4';
+    : state.phase === 'result' ? '선택한 카드 공개'
+      : state.phase === 'cover' || state.phase === 'memorize' && !memoryCards ? '암기 종료' : '4 × 4';
 }
 
 function renderControls() {
@@ -158,11 +180,19 @@ function renderResults() {
     const hand = result.hands[index];
     const section = document.createElement('div');
     section.className = 'hand-result';
+    const outcome = result.winner === null ? 'draw' : result.winner === index ? 'win' : 'loss';
+    section.dataset.outcome = outcome;
+    const summary = document.createElement('div');
+    summary.className = 'hand-summary';
     const title = document.createElement('h3');
     title.textContent = order === 0 ? '나 · ' : '상대 · ';
     const name = document.createElement('span');
     name.textContent = hand.name;
     title.append(name);
+    const badge = document.createElement('span');
+    badge.className = 'hand-outcome';
+    badge.textContent = outcomes[outcome][0];
+    summary.append(title, badge);
     const cards = document.createElement('div');
     cards.className = 'result-cards';
     if (hand.cards.length) cards.append(...hand.cards.map(smallCard));
@@ -171,22 +201,22 @@ function renderResults() {
       note.textContent = '공용 카드만 사용';
       cards.append(note);
     }
-    section.append(title, cards);
+    section.append(summary, cards);
     return section;
   });
   get('result-hands').replaceChildren(...hands);
 }
 
 function renderTime() {
-  const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+  const remaining = Math.max(0, deadline - performance.now());
+  const left = Math.ceil(remaining / 1000);
   get('time-left').textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   get('clock').classList.toggle('urgent', left <= 5);
+  get('clock-meter').style.transform = `scaleX(${Math.min(1, remaining / state.duration)})`;
   if (left === 0) {
     clearInterval(clockTimer);
-    if (state?.phase === 'choose') {
-      renderBoard();
-      renderControls();
-    }
+    if (state.phase === 'memorize' || state.phase === 'choose') renderBoard();
+    if (state.phase === 'choose') renderControls();
   }
 }
 
@@ -196,6 +226,7 @@ function render() {
   get('lobby').hidden = Boolean(state);
   get('room').hidden = !state;
   if (!state) return;
+  get('room').dataset.phase = state.phase;
   const waiting = state.phase === 'waiting';
   get('waiting').hidden = !waiting;
   get('match').hidden = waiting;
@@ -207,22 +238,35 @@ function render() {
   get('round-label').textContent = `${state.round}번째 경기`;
   const over = state.phase === 'result';
   const { winner, timeout } = state.result ?? {};
+  const outcome = over ? winner === null ? 'draw' : winner === state.you ? 'win' : 'loss' : '';
+  const heading = get('match-heading');
+  const emblem = get('result-emblem');
+  heading.dataset.outcome = outcome;
+  emblem.hidden = !over;
+  emblem.textContent = over ? outcomes[outcome][1] : '';
+  get('result-celebration').hidden = outcome !== 'win';
   const [title, help, clockLabel] = over ? [
-    winner === null ? '무승부' : winner === state.you ? '승리했어요' : '상대가 이겼어요',
+    outcomes[outcome][0],
     timeout ? '시간이 끝났어요. 각자 선택한 카드와 공용 카드로 승부를 냈어요.' :
-      winner === null ? '두 사람의 족보와 카드 순위가 모두 같아요.' : '선택한 카드와 공용 카드로 족보를 비교했어요.',
+      winner === null ? '두 사람의 족보와 카드 순위가 모두 같아요.' :
+        winner === state.you ? '내 족보가 더 높아요.' : '상대의 족보가 더 높아요.',
     '',
   ] : phases[state.phase];
   get('phase-title').textContent = title;
   get('phase-help').textContent = help;
   get('clock-label').textContent = clockLabel;
-  get('clock').hidden = over;
-  if (!over) {
+  get('clock').hidden = !clockLabel;
+  if (clockLabel) {
     renderTime();
-    clockTimer = setInterval(renderTime, 125);
+    if (performance.now() < deadline) clockTimer = setInterval(renderTime, 100);
   }
-  get('shared-cards').replaceChildren(...(state.shared ?? [null, null, null]).map(smallCard));
-  get('shared-help').textContent = state.shared ? '' : '암기가 끝나면 세 장이 공개돼요.';
+  const shared = get('shared-cards');
+  const sharedKey = state.shared ? `${state.code}:${state.round}` : '';
+  if (shared.dataset.cards !== sharedKey) {
+    shared.replaceChildren(...(state.shared ?? [null, null, null]).map(smallCard));
+    shared.dataset.cards = sharedKey;
+  }
+  get('shared-help').textContent = state.shared ? '' : '20초 암기가 끝나면 공개돼요.';
   get('play-panel').hidden = over;
   get('results').hidden = !over;
   if (over) renderResults();
@@ -231,10 +275,15 @@ function render() {
 }
 
 socket.on('connect', () => {
-  recover = Boolean(roomSession);
+  if (invitation !== null && !roomCodePattern.test(invitation)) {
+    clearInvitation();
+    showLobbyNotice('올바른 초대 링크인지 확인해 주세요.');
+  }
+  recover = Boolean(roomSession && (invitation === null || roomSession.code === invitation));
   pendingRoomAction = recover;
   setConnection();
   if (recover) socket.emit('room:resume', roomSession);
+  else if (invitation) joinInvitation();
   else render();
 });
 socket.on('disconnect', () => {
@@ -243,7 +292,10 @@ socket.on('disconnect', () => {
   (state ? showRoomNotice : showLobbyNotice)('연결이 끊겼어요. 다시 연결하는 중이에요.');
   render();
 });
-socket.on('room:session', saveSession);
+socket.on('room:session', session => {
+  saveSession(session);
+  clearInvitation();
+});
 socket.on('room:state', next => {
   if (recover || next.round !== state?.round || next.phase !== state?.phase || next.players[next.you].locked) {
     selection = next.selection;
@@ -258,6 +310,7 @@ socket.on('room:state', next => {
   render();
 });
 socket.on('room:error', message => {
+  clearInvitation();
   pendingRoomAction = false;
   setConnection();
   showLobbyNotice(message);
@@ -266,8 +319,13 @@ socket.on('room:closed', ({ message }) => {
   state = null;
   pendingRoomAction = pendingLock = recover = false;
   saveSession(null);
-  showLobbyNotice(message);
+  get('invite-link').hidden = true;
   render();
+  if (invitation) {
+    joinInvitation();
+    return;
+  }
+  showLobbyNotice(message);
   get('create-room').focus();
 });
 
@@ -279,6 +337,11 @@ function lobbyAction(event, code) {
   socket.emit(event, code);
 }
 
+function joinInvitation() {
+  lobbyAction('room:join', invitation);
+  showLobbyNotice('초대받은 방에 입장하는 중이에요.');
+}
+
 get('create-room').addEventListener('click', () => lobbyAction('room:create'));
 get('show-join').addEventListener('click', () => {
   get('join-form').hidden = !get('join-form').hidden;
@@ -288,7 +351,7 @@ get('show-join').addEventListener('click', () => {
 get('join-form').addEventListener('submit', event => {
   event.preventDefault();
   const code = get('room-code').value.trim().toUpperCase();
-  if (!/^[A-Z2-9]{6}$/.test(code)) return showLobbyNotice('방 코드는 영문과 숫자 6자리예요.');
+  if (!roomCodePattern.test(code)) return showLobbyNotice('방 코드는 영문과 숫자 6자리예요.');
   lobbyAction('room:join', code);
 });
 get('leave-room').addEventListener('click', () => {
@@ -297,9 +360,28 @@ get('leave-room').addEventListener('click', () => {
 get('copy-code').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(state.code);
-    showRoomNotice('방 코드를 복사했어요.');
+    showRoomNotice('방 코드를 복사했어요.', true);
   } catch {
     showRoomNotice('화면의 방 코드를 직접 복사해 주세요.');
+  }
+});
+get('copy-invite').addEventListener('click', async () => {
+  if (state?.phase !== 'waiting') return;
+  const { code } = state;
+  const link = new URL('/', window.location.origin);
+  link.searchParams.set('room', code);
+  const fallback = get('invite-link');
+  try {
+    await navigator.clipboard.writeText(link.href);
+    if (state?.code !== code || state.phase !== 'waiting') return;
+    fallback.hidden = true;
+    showRoomNotice('초대 링크를 복사했어요.', true);
+  } catch {
+    if (state?.code !== code || state.phase !== 'waiting') return;
+    fallback.value = link.href;
+    fallback.hidden = false;
+    fallback.select();
+    showRoomNotice('선택된 초대 링크를 복사해 주세요.');
   }
 });
 get('lock-hand').addEventListener('click', () => {
