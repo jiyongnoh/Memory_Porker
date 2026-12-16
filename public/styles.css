@@ -223,8 +223,8 @@ dialog p { font-size: 14px; }
 .verdict-dialog[data-outcome="win"] { --result-ink: #fff1c6; --result-bg: #173d2e; --result-edge: #c59c53; --result-glow: #e2bc6b52; }
 .verdict-dialog[data-outcome="loss"] { --result-ink: #ffe4dc; --result-bg: #582b2b; --result-edge: #b87263; --result-glow: #d9746348; }
 .verdict-dialog[data-outcome="draw"] { --result-ink: #f3efe5; --result-bg: #3e4947; --result-edge: #9da9a1; --result-glow: #b4c2bc4d; }
-.verdict-dialog[open] { animation: verdict-grow .55s cubic-bezier(.18,.72,.28,1) both; }
-.verdict-dialog[open]::backdrop { animation: verdict-backdrop .38s ease-out both; }
+.verdict-dialog[open]:not([data-instant]) { animation: verdict-grow .55s cubic-bezier(.18,.72,.28,1) both; }
+.verdict-dialog[open]:not([data-instant])::backdrop { animation: verdict-backdrop .38s ease-out both; }
 .verdict-dialog h2 { font: 700 clamp(52px, 16vw, 78px) / 1 var(--serif); letter-spacing: -.06em; }
 .verdict-dialog p { margin: 14px 0 22px; font-size: 16px; }
 .verdict-dialog .button { min-width: 140px; color: var(--ink); background: var(--result-ink); }

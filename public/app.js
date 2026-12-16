@@ -429,6 +429,7 @@ function showVerdict() {
   const outcome = winner === null ? 'draw' : winner === state.you ? 'win' : 'loss';
   dialog.dataset.round = key;
   dialog.dataset.outcome = outcome;
+  dialog.removeAttribute('data-instant');
   dialog.returnValue = '';
   get('verdict-title').textContent = outcomes[outcome];
   get('verdict-message').textContent = verdictReason(state.result, state.you);
@@ -657,6 +658,7 @@ get('return-to-result').addEventListener('click', () => {
   const dialog = source.closest('#verdict-dialog');
   if (dialog) {
     if (document.querySelector('dialog[open]')) return;
+    dialog.setAttribute('data-instant', '');
     dialog.returnValue = '';
     dialog.showModal();
   }
