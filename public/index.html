@@ -17,7 +17,11 @@
     <div class="shell header-inner">
       <div class="wordmark"><span class="brand-icon" aria-hidden="true">♠</span> 기억 포커</div>
       <div class="header-actions">
-        <button class="text-button sound-toggle" type="button" data-sound-toggle hidden>소리 켜기</button>
+        <div class="sound-controls" data-sound-controls hidden>
+          <button class="text-button sound-toggle" type="button" data-sound-toggle>소리 켜기</button>
+          <input class="sound-volume" data-sound-volume type="range" min="0" max="100" value="65" aria-label="효과음 볼륨">
+          <output class="sound-level" data-sound-level aria-hidden="true">65%</output>
+        </div>
         <button class="text-button rules-trigger" id="show-rules" type="button"><span aria-hidden="true">ⓘ</span> 게임 방법</button>
       </div>
     </div>
@@ -142,7 +146,11 @@
     <p class="verdict-card-help" id="verdict-card-help" hidden>카드를 누르면 원래 위치로 이동해요.</p>
     <form method="dialog" class="verdict-actions">
       <button class="button" autofocus>결과 보기</button>
-      <button class="text-button sound-toggle" type="button" data-sound-toggle hidden>소리 켜기</button>
+      <div class="sound-controls" data-sound-controls hidden>
+        <button class="text-button sound-toggle" type="button" data-sound-toggle>소리 켜기</button>
+        <input class="sound-volume" data-sound-volume type="range" min="0" max="100" value="65" aria-label="효과음 볼륨">
+        <output class="sound-level" data-sound-level aria-hidden="true">65%</output>
+      </div>
     </form>
   </dialog>
   <dialog id="opponent-left" aria-labelledby="opponent-left-title" aria-describedby="opponent-left-message">
