@@ -11,11 +11,12 @@ const phases = {
   cover: ['암기 종료', '카드판을 가렸어요. 이제 공용 카드가 공개돼요.', ''],
   choose: ['카드를 고르세요', '공용 카드와 가장 강한 조합을 만드는 두 칸을 찾으세요.', '선택 시간'],
 };
-const outcomes = {
-  win: ['승리', '♛'],
-  loss: ['패배', '♠'],
-  draw: ['무승부', '='],
-};
+const outcomes = { win: '승리', loss: '패배', draw: '무승부' };
+const suits = Object.keys(suitLabels);
+const handStyles = ['high', 'pair', 'two-pair', 'triple', 'straight', 'flush', 'full-house', 'four', 'straight-flush', 'royal'];
+const showHandsAt = 740;
+const showVerdictAt = 2_700;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let state;
 let recover;
@@ -24,6 +25,9 @@ let deadline;
 let pendingRoomAction = false;
 let pendingLock = false;
 let clockTimer;
+let showdownTimer;
+let showdownStarted;
+let opponentLeft = false;
 let roomSession;
 const incomingURL = new URL(window.location.href);
 let invitation = incomingURL.searchParams.get('room')?.trim().toUpperCase() ?? null;
@@ -83,28 +87,36 @@ function setConnection() {
   indicator.classList.toggle('online', socket.connected);
   indicator.lastChild.textContent = socket.connected ? ' 서버 연결됨' : ' 서버에 연결 중';
   get('create-room').disabled = get('join-room').disabled = !socket.connected || pendingRoomAction;
-  get('leave-room').disabled = !socket.connected;
+  get('leave-room').disabled = !socket.connected && !opponentLeft;
 }
 
 function cardLabel(card) {
   return `${suitLabels[card.suit]} ${rankLabels[card.rank] ?? card.rank}`;
 }
 
-function cardValue(card) {
-  const value = document.createElement('span');
-  value.className = 'card-value';
-  value.textContent = `${rankLabels[card.rank] ?? card.rank}${card.suit}`;
-  value.setAttribute('aria-label', cardLabel(card));
-  return value;
+function cardArt(card, describe = true) {
+  const art = document.createElement('span');
+  art.className = 'card-art';
+  art.style.setProperty('--card-x', `${(card.rank - 2) * 100 / 12}%`);
+  art.style.setProperty('--card-y', `${suits.indexOf(card.suit) * 100 / 3}%`);
+  if (describe) {
+    art.setAttribute('role', 'img');
+    art.setAttribute('aria-label', cardLabel(card));
+  } else {
+    art.setAttribute('aria-hidden', 'true');
+  }
+  return art;
 }
+
+document.querySelector('.card-ace').append(cardArt({ rank: 14, suit: '♠' }, false));
+document.querySelector('.card-queen').append(cardArt({ rank: 12, suit: '♥' }, false));
 
 function smallCard(card) {
   const element = document.createElement('span');
   element.className = 'mini-card';
   if (card) {
     element.classList.add('face');
-    if (['♥', '♦'].includes(card.suit)) element.classList.add('red');
-    element.append(cardValue(card));
+    element.append(cardArt(card));
   } else {
     element.setAttribute('aria-hidden', 'true');
   }
@@ -129,7 +141,6 @@ function renderBoard() {
     const card = memoryCards?.[index] ?? own?.cards[ownIndex] ?? other?.cards[otherIndex];
     const selected = selection.includes(index);
     tile.className = card ? 'tile face' : 'tile back';
-    if (card && ['♥', '♦'].includes(card.suit)) tile.classList.add('red');
     if (state.phase === 'choose' && selected) tile.classList.add('selected');
     if (ownIndex >= 0) tile.classList.add('mine');
     if (otherIndex >= 0) tile.classList.add('theirs');
@@ -138,12 +149,9 @@ function renderBoard() {
     else tile.removeAttribute('aria-pressed');
     const owner = ownIndex >= 0 && otherIndex >= 0 ? ', 두 사람 모두 선택' :
       ownIndex >= 0 ? ', 내 카드' : otherIndex >= 0 ? ', 상대 카드' : '';
-    tile.setAttribute('aria-label', card ? `${slot} 칸 ${cardLabel(card)}${owner}` : `${slot} 칸`);
+    tile.setAttribute('aria-label', card ? `${cardLabel(card)}${owner}` : `${slot} 칸`);
     if (card) {
-      const label = document.createElement('span');
-      label.className = 'slot';
-      label.textContent = slot;
-      tile.replaceChildren(label, cardValue(card));
+      tile.replaceChildren(cardArt(card, false));
     } else if (tile.textContent !== slot || !tile.firstElementChild) {
       const label = document.createElement('span');
       label.className = 'tile-letter';
@@ -174,37 +182,65 @@ function renderControls() {
     other.rematch ? '상대가 재경기를 요청했어요.' : '두 사람이 모두 동의하면 시작해요.';
 }
 
-function renderResults() {
-  const { result, you } = state;
+function buildResults() {
+  const { result, shared, you } = state;
   const hands = [you, 1 - you].map((index, order) => {
     const hand = result.hands[index];
+    const [rank, best, next] = hand.value;
+    const royal = rank === 8 && best === 14;
+    const madeRanks = rank === 2 || rank === 6 ? [best, next] :
+      [0, 1, 3, 7].includes(rank) ? [best] : null;
     const section = document.createElement('div');
     section.className = 'hand-result';
-    const outcome = result.winner === null ? 'draw' : result.winner === index ? 'win' : 'loss';
-    section.dataset.outcome = outcome;
+    section.dataset.outcome = result.winner === null ? 'draw' : result.winner === index ? 'win' : 'loss';
+    section.dataset.rank = handStyles[royal ? 9 : rank];
     const summary = document.createElement('div');
     summary.className = 'hand-summary';
     const title = document.createElement('h3');
-    title.textContent = order === 0 ? '나 · ' : '상대 · ';
-    const name = document.createElement('span');
+    title.textContent = order === 0 ? '나의 패' : '상대의 패';
+    const name = document.createElement('p');
+    name.className = 'hand-name';
     name.textContent = hand.name;
-    title.append(name);
     const badge = document.createElement('span');
     badge.className = 'hand-outcome';
-    badge.textContent = outcomes[outcome][0];
+    badge.textContent = outcomes[section.dataset.outcome];
     summary.append(title, badge);
     const cards = document.createElement('div');
     cards.className = 'result-cards';
-    if (hand.cards.length) cards.append(...hand.cards.map(smallCard));
-    else {
-      const note = document.createElement('p');
-      note.textContent = '공용 카드만 사용';
-      cards.append(note);
-    }
-    section.append(summary, cards);
+    const allCards = [...shared, ...hand.cards];
+    const ranked = allCards.filter(card => !madeRanks || madeRanks.includes(card.rank))
+      .sort((a, b) => {
+        const lowAce = (rank === 4 || rank === 8) && best === 5;
+        const order = card => lowAce && card.rank === 14 ? 1 : card.rank;
+        return order(a) - order(b);
+      });
+    allCards.forEach((card, i) => {
+      const item = smallCard(card);
+      item.style.setProperty('--deal-index', i);
+      const position = ranked.indexOf(card);
+      if (position !== -1) {
+        item.classList.add('rank-card');
+        item.style.setProperty('--rank-index', position);
+      }
+      cards.append(item);
+    });
+    section.append(summary, cards, name);
     return section;
   });
   get('result-hands').replaceChildren(...hands);
+}
+
+function renderResults(stage) {
+  const results = get('results');
+  const key = `${state.code}:${state.round}`;
+  if (results.dataset.round !== key) {
+    buildResults();
+    results.dataset.round = key;
+  }
+  results.dataset.stage = stage;
+  for (const name of results.querySelectorAll('.hand-name')) name.hidden = stage === 'cards';
+  for (const badge of results.querySelectorAll('.hand-outcome')) badge.hidden = stage !== 'verdict';
+  get('result-actions').hidden = opponentLeft || stage !== 'verdict';
 }
 
 function renderTime() {
@@ -223,14 +259,19 @@ function renderTime() {
 function render() {
   setConnection();
   clearInterval(clockTimer);
+  clearTimeout(showdownTimer);
   get('lobby').hidden = Boolean(state);
   get('room').hidden = !state;
   if (!state) return;
   get('room').dataset.phase = state.phase;
-  const waiting = state.phase === 'waiting';
+  const ended = opponentLeft && state.phase !== 'result';
+  const waiting = !ended && state.phase === 'waiting';
+  get('opponent-left-notice').hidden = !opponentLeft;
+  get('ended').hidden = !ended;
   get('waiting').hidden = !waiting;
-  get('match').hidden = waiting;
+  get('match').hidden = waiting || ended;
   get('active-code').textContent = get('waiting-code').textContent = state.code;
+  if (ended) return;
   if (waiting) {
     get('waiting').querySelector('h1').textContent = state.players.length === 1 ? '상대를 기다리는 중' : '상대와 다시 연결하는 중';
     return;
@@ -238,21 +279,27 @@ function render() {
   get('round-label').textContent = `${state.round}번째 경기`;
   const over = state.phase === 'result';
   const { winner, timeout } = state.result ?? {};
-  const outcome = over ? winner === null ? 'draw' : winner === state.you ? 'win' : 'loss' : '';
+  const elapsed = performance.now() - showdownStarted;
+  const stage = !over ? '' : reducedMotion.matches || elapsed >= showVerdictAt ? 'verdict'
+    : elapsed >= showHandsAt ? 'hands' : 'cards';
+  if (stage === 'cards' || stage === 'hands') {
+    const next = stage === 'cards' ? showHandsAt : showVerdictAt;
+    showdownTimer = setTimeout(render, Math.max(0, next - elapsed));
+  }
+  const outcome = stage === 'verdict' ? winner === null ? 'draw' : winner === state.you ? 'win' : 'loss' : '';
   const heading = get('match-heading');
-  const emblem = get('result-emblem');
   heading.dataset.outcome = outcome;
-  emblem.hidden = !over;
-  emblem.textContent = over ? outcomes[outcome][1] : '';
-  get('result-celebration').hidden = outcome !== 'win';
-  const [title, help, clockLabel] = over ? [
-    outcomes[outcome][0],
-    timeout ? '시간이 끝났어요. 각자 선택한 카드와 공용 카드로 승부를 냈어요.' :
-      winner === null ? '두 사람의 족보와 카드 순위가 모두 같아요.' :
-        winner === state.you ? '내 족보가 더 높아요.' : '상대의 족보가 더 높아요.',
-    '',
-  ] : phases[state.phase];
-  get('phase-title').textContent = title;
+  let copy;
+  if (!over) copy = phases[state.phase];
+  else if (stage === 'cards') copy = ['카드 공개', '두 사람이 제출한 카드와 공용 카드가 공개돼요.'];
+  else if (stage === 'hands') copy = ['족보 비교', '두 사람의 최종 족보를 비교해요.'];
+  else {
+    const verdict = winner === null ? '두 사람의 족보와 카드 순위가 같아요.' :
+      winner === state.you ? '내가 이겼어요. 상대는 패배했어요.' : '상대가 이겼어요. 나는 패배했어요.';
+    copy = [outcomes[outcome], timeout ? `${verdict} 시간 종료까지 고른 카드로 판정했어요.` : verdict];
+  }
+  const [title, help, clockLabel = ''] = copy;
+  if (get('phase-title').textContent !== title) get('phase-title').textContent = title;
   get('phase-help').textContent = help;
   get('clock-label').textContent = clockLabel;
   get('clock').hidden = !clockLabel;
@@ -269,8 +316,9 @@ function render() {
   get('shared-help').textContent = state.shared ? '' : '20초 암기가 끝나면 공개돼요.';
   get('play-panel').hidden = over;
   get('results').hidden = !over;
-  if (over) renderResults();
-  renderBoard();
+  get('match-layout').hidden = over && stage !== 'verdict';
+  if (over) renderResults(stage);
+  if (!get('match-layout').hidden) renderBoard();
   renderControls();
 }
 
@@ -289,7 +337,7 @@ socket.on('connect', () => {
 socket.on('disconnect', () => {
   pendingRoomAction = false;
   pendingLock = false;
-  (state ? showRoomNotice : showLobbyNotice)('연결이 끊겼어요. 다시 연결하는 중이에요.');
+  if (!opponentLeft) (state ? showRoomNotice : showLobbyNotice)('연결이 끊겼어요. 다시 연결하는 중이에요.');
   render();
 });
 socket.on('room:session', session => {
@@ -304,6 +352,9 @@ socket.on('room:state', next => {
   pendingRoomAction = false;
   pendingLock = false;
   deadline = next.deadline === null ? null : performance.now() + Math.max(0, next.deadline - next.now);
+  if (next.result && (!state?.result || next.round !== state.round || next.code !== state.code)) {
+    showdownStarted = performance.now() - Math.max(0, next.now - (next.result.revealedAt ?? next.now));
+  }
   state = next;
   showLobbyNotice();
   showRoomNotice();
@@ -315,8 +366,9 @@ socket.on('room:error', message => {
   setConnection();
   showLobbyNotice(message);
 });
-socket.on('room:closed', ({ message }) => {
+function returnToLobby(message = '') {
   state = null;
+  opponentLeft = false;
   pendingRoomAction = pendingLock = recover = false;
   saveSession(null);
   get('invite-link').hidden = true;
@@ -327,6 +379,21 @@ socket.on('room:closed', ({ message }) => {
   }
   showLobbyNotice(message);
   get('create-room').focus();
+}
+
+socket.on('room:closed', ({ message, reason }) => {
+  if (reason !== 'opponent_left' || !state) {
+    returnToLobby(message);
+    return;
+  }
+  opponentLeft = true;
+  saveSession(null);
+  showRoomNotice();
+  render();
+  if (get('rules').open) get('rules').close();
+  const dialog = get('opponent-left');
+  dialog.returnValue = '';
+  if (!dialog.open) dialog.showModal();
 });
 
 function lobbyAction(event, code) {
@@ -355,7 +422,11 @@ get('join-form').addEventListener('submit', event => {
   lobbyAction('room:join', code);
 });
 get('leave-room').addEventListener('click', () => {
-  if (socket.connected) socket.emit('room:leave');
+  if (opponentLeft) returnToLobby();
+  else if (socket.connected) socket.emit('room:leave');
+});
+get('opponent-left').addEventListener('close', event => {
+  if (event.currentTarget.returnValue === 'leave') returnToLobby();
 });
 get('copy-code').addEventListener('click', async () => {
   try {
@@ -400,9 +471,10 @@ get('lock-hand').addEventListener('click', () => {
   });
 });
 get('rematch').addEventListener('click', () => {
-  if (!socket.connected || state?.phase !== 'result') return;
+  if (opponentLeft || !socket.connected || state?.phase !== 'result') return;
   socket.emit('match:rematch', { round: state.round, agree: !state.players[state.you].rematch });
 });
 get('show-rules').addEventListener('click', () => get('rules').showModal());
+reducedMotion.addEventListener('change', render);
 
 setConnection();

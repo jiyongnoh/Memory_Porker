@@ -100,6 +100,7 @@ test('room lifecycle, hidden hands, partial submissions, and mutual rematches', 
   const [hostResult, guestResult] = await Promise.all([host, guest].map(client =>
     nextState(client, state => state.phase === 'result' && state.round === 1)));
   assert.deepEqual(hostResult.result, guestResult.result);
+  assert.ok(hostResult.result.revealedAt >= hostChoose.deadline);
   assert.equal(hostResult.result.timeout, true);
   assert.deepEqual(hostResult.result.hands.map(hand => hand.pick), [[0], []]);
 
@@ -129,5 +130,7 @@ test('room lifecycle, hidden hands, partial submissions, and mutual rematches', 
 
   const closed = once(resumed.socket, 'room:closed');
   host.socket.emit('room:leave');
-  assert.match((await closed)[0].message, /나갔어요/);
+  const [departure] = await closed;
+  assert.equal(departure.reason, 'opponent_left');
+  assert.match(departure.message, /나갔어요/);
 });

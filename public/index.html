@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f7f4eb">
   <meta name="description" content="16장의 카드를 기억하고, 친구와 1대1 포커 승부를 겨루세요.">
   <title>기억 포커 · Memory Poker</title>
+  <link rel="preload" href="/cards/playing-cards.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/socket.io/socket.io.js"></script>
   <script defer src="/app.js"></script>
@@ -41,12 +42,8 @@
           <div class="tableau-seal">♠ <span>♥</span> ♣ <span>♦</span></div>
           <div class="card-fan">
             <div class="poster-card card-back"><div class="poster-inset"><span>✦</span></div></div>
-            <div class="poster-card card-ace">
-              <span class="card-corner">A<small>♠</small></span><span class="poster-suit">♠</span><span class="card-corner opposite">A<small>♠</small></span>
-            </div>
-            <div class="poster-card card-queen">
-              <span class="card-corner">Q<small>♥</small></span><span class="poster-suit">♥</span><span class="card-corner opposite">Q<small>♥</small></span>
-            </div>
+            <div class="poster-card card-ace"></div>
+            <div class="poster-card card-queen"></div>
           </div>
           <div class="tableau-caption"><i></i> MEMORY POKER <i></i></div>
         </div>
@@ -62,6 +59,10 @@
         <button type="button" class="text-button" id="leave-room"><span aria-hidden="true">←</span> 방 나가기</button>
         <span class="room-tag">방 코드 <strong id="active-code"></strong></span>
       </div>
+      <p id="opponent-left-notice" class="opponent-left-notice" role="status" hidden>상대가 방을 나갔어요.</p>
+      <div id="ended" class="waiting surface" hidden>
+        <h1>경기가 종료됐어요</h1>
+      </div>
       <div id="waiting" class="waiting surface" hidden>
         <span class="waiting-icon" aria-hidden="true">♠</span>
         <h1>상대를 기다리는 중</h1>
@@ -75,17 +76,20 @@
       </div>
       <div id="match" hidden>
         <div class="match-heading" id="match-heading">
-          <div class="result-celebration" id="result-celebration" aria-hidden="true" hidden>
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
           <div class="match-heading-copy"><p class="eyebrow" id="round-label"></p><h1 id="phase-title" aria-live="polite"></h1><p id="phase-help"></p></div>
-          <span class="result-emblem" id="result-emblem" aria-hidden="true" hidden></span>
           <div class="clock" id="clock" hidden>
             <span id="clock-label"></span><strong id="time-left"></strong>
             <span class="clock-track" aria-hidden="true"><i id="clock-meter"></i></span>
           </div>
         </div>
-        <div class="match-layout">
+        <section class="results" id="results" hidden aria-label="최종 판정">
+          <div id="result-hands" class="result-hands"></div>
+          <div class="result-actions" id="result-actions" hidden>
+            <button class="button primary" id="rematch" type="button">재경기 요청</button>
+            <p id="rematch-status" role="status"></p>
+          </div>
+        </section>
+        <div class="match-layout" id="match-layout">
           <div class="game-table">
             <div class="table-header"><h2>카드판</h2><span id="board-status"></span></div>
             <div class="board" id="board" aria-label="암기 카드 16장"></div>
@@ -100,12 +104,6 @@
               <div class="seat"><span class="seat-icon" aria-hidden="true">♠</span><strong>나</strong><span id="my-status"></span></div>
               <div class="seat"><span class="seat-icon other" aria-hidden="true">♥</span><strong>상대</strong><span id="other-status"></span></div>
               <button class="button primary" id="lock-hand" type="button" hidden>카드 확정</button>
-            </div>
-            <div class="surface results" id="results" hidden>
-              <h2>최종 족보</h2>
-              <div id="result-hands"></div>
-              <button class="button primary" id="rematch" type="button">재경기 요청</button>
-              <p id="rematch-status" role="status"></p>
             </div>
           </aside>
         </div>
@@ -123,6 +121,14 @@
     </ol>
     <p class="rule-ranks">로열 플러시 · 스트레이트 플러시 · 포카드 · 풀하우스 · 플러시 · 스트레이트 · 트리플 · 투페어 · 원페어 · 하이카드</p>
     <p>같은 족보는 조합을 이루는 숫자와 남은 카드의 숫자를 차례대로 비교해요. 모두 같으면 무승부예요. 두 사람이 모두 동의하면 같은 방에서 새 카드로 다시 겨뤄요.</p>
+  </dialog>
+  <dialog id="opponent-left" aria-labelledby="opponent-left-title" aria-describedby="opponent-left-message">
+    <h2 id="opponent-left-title">방을 나가시겠습니까?</h2>
+    <p id="opponent-left-message">상대가 방을 나갔어요.</p>
+    <form method="dialog" class="leave-actions">
+      <button class="button secondary" value="stay" autofocus>계속 보기</button>
+      <button class="button primary" value="leave">방 나가기</button>
+    </form>
   </dialog>
 </body>
 </html>

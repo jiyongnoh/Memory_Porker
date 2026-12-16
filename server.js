@@ -76,7 +76,7 @@ export function createGameServer({
     const [first, second] = hands;
     const order = compare(first.value, second.value);
     const winner = order === 0 ? null : order > 0 ? 0 : 1;
-    room.result = { hands, winner, timeout: room.players.some(player => !player.locked) };
+    room.result = { hands, winner, revealedAt: Date.now(), timeout: room.players.some(player => !player.locked) };
     phase(room, 'result');
   }
 
@@ -105,6 +105,7 @@ export function createGameServer({
       delete player.socket.data.room;
       delete player.socket.data.player;
       player.socket.emit('room:closed', {
+        reason: player === initiator ? 'left' : 'opponent_left',
         message: player === initiator ? '' : '상대가 방을 나갔어요.',
       });
     }

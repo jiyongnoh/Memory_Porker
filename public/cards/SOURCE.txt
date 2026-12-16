@@ -1,0 +1,3 @@
+Card artwork by Byron Knoll, from Vector Playing Cards. Public domain.
+https://github.com/notpeter/Vector-Playing-Cards/tree/861b338eb931d635c442b568071e3829e552f383/cards-svg
+Artwork compiled into a WebP sprite. Rows: spades, hearts, diamonds, clubs. Columns: 2 through ace.
