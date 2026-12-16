@@ -383,6 +383,33 @@ function renderTime() {
   }
 }
 
+function renderVerdictCards() {
+  const { result, shared, you } = state;
+  const comparison = get('verdict-cards');
+  comparison.hidden = !result.tieBreak;
+  comparison.replaceChildren();
+  if (!result.tieBreak) return;
+
+  for (const player of [you, 1 - you]) {
+    const group = document.createElement('div');
+    group.className = 'verdict-card-side';
+    const name = document.createElement('strong');
+    name.textContent = player === you ? '나의 패' : '상대의 패';
+    const row = document.createElement('div');
+    row.className = 'verdict-card-row';
+    for (const card of [...shared, ...result.hands[player].cards]) {
+      const decision = decisionFor(card, [player]);
+      if (!decision) continue;
+      const item = smallCard(card);
+      item.dataset.decision = decision;
+      row.append(item);
+    }
+    if (!row.firstChild) row.textContent = '해당 카드 없음';
+    group.append(name, row);
+    comparison.append(group);
+  }
+}
+
 function showVerdict() {
   if (!state?.result || get('match').dataset.stage !== 'verdict') return;
   const dialog = get('verdict-dialog');
@@ -396,8 +423,8 @@ function showVerdict() {
   dialog.dataset.round = key;
   dialog.dataset.outcome = outcome;
   get('verdict-title').textContent = outcomes[outcome];
-  get('verdict-message').textContent = outcome === 'draw' ? '두 사람의 패가 같은 순위예요.' :
-    outcome === 'win' ? '내 패가 더 높았어요.' : '상대의 패가 더 높았어요.';
+  get('verdict-message').textContent = verdictReason(state.result, state.you);
+  renderVerdictCards();
   dialog.showModal();
 }
 

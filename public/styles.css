@@ -228,6 +228,16 @@ dialog p { font-size: 14px; }
 .verdict-dialog h2 { font: 700 clamp(52px, 16vw, 78px) / 1 var(--serif); letter-spacing: -.06em; }
 .verdict-dialog p { margin: 14px 0 22px; font-size: 16px; }
 .verdict-dialog .button { min-width: 140px; color: var(--ink); background: var(--result-ink); }
+.verdict-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 22px; }
+.verdict-card-side {
+  display: grid; align-content: start; gap: 8px; min-width: 0; padding: 8px;
+  border: 1px solid #fff3ce38; border-radius: 9px; background: #1016102b; font-size: 13px;
+}
+.verdict-card-row {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 7px;
+  min-height: 55px;
+}
+.verdict-card-row .mini-card { width: clamp(31px, 11vw, 45px); }
 
 /* The selected cards, hand comparison, and verdict each have their own stage. */
 .results { margin-bottom: 18px; }
@@ -257,10 +267,10 @@ dialog p { font-size: 14px; }
   outline: 1px solid var(--rank-ink); outline-offset: 2px; box-shadow: 0 2px 9px var(--rank-halo);
 }
 .results[data-tiebreak] .rank-card:not(.deciding-card) { outline: none; box-shadow: none; }
-#match[data-stage="verdict"] [data-decision="win"] {
+#match[data-stage="verdict"] [data-decision="win"], .verdict-cards [data-decision="win"] {
   outline: 2px solid #ac7218; outline-offset: 1px; box-shadow: 0 0 0 4px #e8b44c65;
 }
-#match[data-stage="verdict"] [data-decision="loss"] {
+#match[data-stage="verdict"] [data-decision="loss"], .verdict-cards [data-decision="loss"] {
   outline: 2px solid #a45037; outline-offset: 1px; box-shadow: 0 0 0 4px #dc876645;
 }
 .result-cards .deciding-card { position: relative; appearance: none; padding: 0; }
