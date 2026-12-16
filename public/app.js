@@ -151,10 +151,10 @@ function highlightCard(card) {
   locationTimer = setTimeout(clearCardLocation, 900);
 }
 
-function locateCard(target, source, keyboard) {
+function locateCard(target, returnCard, keyboard) {
   if (!target || get('match').dataset.stage !== 'verdict') return;
   clearCardNavigation();
-  resultCardReturn = source;
+  resultCardReturn = returnCard;
   const flash = () => {
     clearTimeout(locationTimer);
     locationScroll?.abort();
@@ -177,10 +177,10 @@ function locateCard(target, source, keyboard) {
   if (!animate) flash();
 }
 
-function locateResultCard(source, keyboard) {
+function locateResultCard(source, keyboard, returnCard = source) {
   const { sharedIndex, boardIndex } = source.dataset;
   const target = sharedIndex === undefined ? tiles[boardIndex] : get('shared-cards').children[sharedIndex];
-  locateCard(target, source, keyboard);
+  locateCard(target, returnCard, keyboard);
 }
 
 function canChoose() {
@@ -407,7 +407,7 @@ function renderVerdictCards(dialog) {
       const item = source.cloneNode(true);
       item.addEventListener('click', event => {
         dialog.close('locate-card');
-        locateResultCard(source, event.detail === 0);
+        locateResultCard(source, event.detail === 0, item);
       });
       row.append(item);
     }
@@ -654,6 +654,12 @@ get('return-to-result').addEventListener('click', () => {
   const source = resultCardReturn;
   clearCardNavigation();
   if (!source?.isConnected || get('match').dataset.stage !== 'verdict') return;
+  const dialog = source.closest('#verdict-dialog');
+  if (dialog) {
+    if (document.querySelector('dialog[open]')) return;
+    dialog.returnValue = '';
+    dialog.showModal();
+  }
   source.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
   source.focus({ preventScroll: true });
   highlightCard(source);
